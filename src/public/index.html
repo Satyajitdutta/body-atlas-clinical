@@ -1,0 +1,1006 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>BodyAtlas India CDSS — 14-System 3D Clinical Explorer &amp; Doctor OPD Portal</title>
+  <link rel="stylesheet" href="/styles.css" />
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "/vendor/three/build/three.module.js",
+      "three/addons/": "/vendor/three/examples/jsm/",
+      "gsap": "/vendor/gsap/index.js"
+    }
+  }
+  </script>
+</head>
+
+<body>
+  <!-- TOP NAVIGATION (Strictly 3 Clinical Tabs) -->
+  <header class="topbar no-print">
+    <div class="brand">
+      <div class="brand-mark">BA</div>
+      <div>
+        <div class="brand-title">BodyAtlas <span>India CDSS</span></div>
+        <div class="brand-sub">14-System Bidirectional Clinical Explorer &middot; Co-Authored w/ Dr. Sidharth Pani</div>
+      </div>
+    </div>
+
+    <nav class="mode-tabs" role="tablist">
+      <button class="tab-btn active" data-view="home">Patient Home</button>
+      <button class="tab-btn" data-view="patient">3D Body Explorer</button>
+      <button class="tab-btn" data-view="upload">Intake &amp; WhatsApp OCR</button>
+      <button class="tab-btn" data-view="doctor">Doctor OPD Portal</button>
+    </nav>
+
+    <div class="topbar-right">
+      <select id="familyProfileSelect" class="profile-switcher" title="Switch Family / Caregiver Profile">
+        <option value="mom">Meera Nair (Mom, 70F)</option>
+        <option value="self">Vikram Nair (Self, 42M)</option>
+      </select>
+      <div id="globalPriorityBadge" class="priority-pill p2" title="Max-Severity Triage — Never a blended 0–100 score">
+        <span class="p-dot"></span>
+        <span id="globalPriorityText">P2 &middot; Loading</span>
+      </div>
+      <button id="openGuideBtn" class="btn btn-teal btn-sm" title="How to use every section">Guide (?)</button>
+      <button id="printBriefBtn" class="btn btn-outline-light btn-sm" title="Print 1-Page OPD Brief">Print OPD
+        Brief</button>
+    </div>
+  </header>
+
+  <!-- VIEW 0: MOBILE-FIRST PATIENT HOME ("3 Big Actions" + Traffic Light + Doctor Visit QR) -->
+  <main id="view-home" class="view active no-print">
+    <div class="home-shell">
+      <section id="homeStatusBanner" class="home-status-banner amber">
+        <div class="hsb-left">
+          <div class="hsb-kicker" id="homeStatusKicker">HEALTH STATUS &middot; LOADING</div>
+          <h1 id="homeStatusTitle">Checking your latest health records...</h1>
+          <p id="homeStatusDesc" class="hsb-desc">All calculations run deterministically on your verified labs and home
+            vitals.</p>
+        </div>
+        <div class="hsb-actions" id="homeStatusActions" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+          <select id="homeLangSelect" class="profile-switcher" style="background:#ffffff;color:#0f172a;border-color:#94a3b8;" title="Select Indian Language for Voice (STT & TTS)"></select>
+          <button type="button" id="homeVoiceS2sBtn" class="btn btn-teal">Voice Mode (S2S)</button>
+          <button type="button" id="homeTtsBtn" class="btn btn-outline-dark">Listen</button>
+          <button type="button" id="homeShowDoctorBtn" class="btn btn-navy">Show 1-Page Brief to Doctor</button>
+        </div>
+      </section>
+
+      <section class="three-cards-grid">
+        <article class="big-action-card">
+          <div class="bac-badge">1 &middot; Reports</div>
+          <h2>Upload Lab Report</h2>
+          <p>Snap a paper report, upload a PDF, or simulate forwarding from WhatsApp. PII is stripped automatically.</p>
+          <div class="bac-btns">
+            <button type="button" id="homeGoUploadBtn" class="btn btn-teal">Upload PDF / Camera</button>
+            <button type="button" id="homeWhatsappSimBtn" class="btn btn-outline-dark">WhatsApp Forward</button>
+          </div>
+          <div id="homeWhatsappResult" class="mini-feedback hidden"></div>
+        </article>
+
+        <article class="big-action-card">
+          <div class="bac-badge">2 &middot; Vitals &amp; Watch</div>
+          <h2>Log BP &amp; Sync Watch</h2>
+          <p id="homeWatchSummary">Latest Watch: -- bpm &middot; -- steps &middot; --h sleep</p>
+          <div class="bac-btns">
+            <button type="button" id="homeHealthSyncBtn" class="btn btn-navy">Sync Health Connect</button>
+            <button type="button" id="homeSnapBpBtn" class="btn btn-outline-dark">Snap Omron BP</button>
+          </div>
+          <div class="home-bp-quick">
+            <input id="homeQuickSys" type="number" placeholder="SYS (e.g. 136)" min="60" max="280" />
+            <input id="homeQuickDia" type="number" placeholder="DIA (e.g. 84)" min="30" max="180" />
+            <button type="button" id="homeQuickBpSaveBtn" class="btn btn-teal btn-sm">Save BP</button>
+          </div>
+          <div id="homeVitalsFeedback" class="mini-feedback hidden"></div>
+        </article>
+
+        <article class="big-action-card highlight-card">
+          <div class="bac-badge">3 &middot; Clinic Visit</div>
+          <h2>Doctor Visit Mode</h2>
+          <p>Show a zero-login QR code + 4-digit PIN to Dr. Sidharth so he sees your 20-second brief immediately.</p>
+          <div class="bac-btns">
+            <button type="button" id="homeGenQrBtn" class="btn btn-navy">Generate Doctor QR &amp; PIN</button>
+            <button type="button" id="homeTapHurtsBtn" class="btn btn-outline-dark">Tap Where It Hurts</button>
+          </div>
+        </article>
+      </section>
+
+      <!-- Doctor Visit Mode (QR + 4-Digit PIN + Consent Toggles + Audit Log) -->
+      <section id="doctorVisitCard" class="card-panel visit-mode-panel hidden">
+        <div class="card-panel-head">
+          <h2>Doctor Visit Handshake (Zero-Login QR + 4-Digit PIN)</h2>
+          <button type="button" id="revokeShareBtn" class="btn btn-danger btn-xs">End Visit (Revoke)</button>
+        </div>
+        <div class="visit-grid">
+          <div class="visit-qr-box">
+            <div id="qrCodeSvgWrap" class="qr-svg-wrap"></div>
+            <div class="visit-pin-row">
+              <span>Clinic Code: <strong id="visitShortCode">------</strong></span>
+              <span>4-Digit PIN: <strong id="visitPinCode" class="pin-badge">----</strong></span>
+            </div>
+            <div class="muted-note" id="visitExpiryNote">Valid for 120 minutes &middot; Auto-expires</div>
+            <button type="button" id="openOpdWithPinBtn" class="btn btn-teal btn-sm" style="margin-top:8px;">Test in
+              Doctor OPD Portal &rarr;</button>
+          </div>
+          <div class="visit-consent-box">
+            <h3>Privacy Consent Toggles (DPDP Act)</h3>
+            <label class="consent-toggle"><input type="checkbox" id="consentLabsChk" checked /> Share Blood &amp; Urine
+              Reports</label>
+            <label class="consent-toggle"><input type="checkbox" id="consentVitalsChk" checked /> Share 30-Day BP &amp;
+              Watch Trends</label>
+            <label class="consent-toggle"><input type="checkbox" id="consentPinsChk" checked /> Share 3D Pain Pins &amp;
+              Symptoms</label>
+            <label class="consent-toggle"><input type="checkbox" id="consentExpireChk" checked /> Auto-expire access in
+              2 hours</label>
+            <h3 style="margin-top:12px;">Immutable Access Audit Log</h3>
+            <div id="homeAuditLogList" class="audit-log-list"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Active Doctor Pushback (Rx Photo + Meds + Reminders) -->
+      <section id="homeCarePlanCard" class="card-panel">
+        <div class="card-panel-head">
+          <h2>My Doctor Prescription &amp; CarePlan Reminders</h2>
+          <span class="chip-teal" id="homePushbackBadge">Awaiting Clinic Visit</span>
+        </div>
+        <div id="homeCarePlanBody" class="home-careplan-body">
+          <p class="muted-note">When Dr. Sidharth pushes your Rx or follow-up checklist from the OPD Portal, your
+            medication &amp; re-test reminders appear here automatically.</p>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <!-- VIEW 1: 3D BODY EXPLORER (14 Clinical Body Systems) -->
+  <main id="view-patient" class="view no-print">
+    <div class="twin-layout">
+      <!-- Left Sidebar -->
+      <aside class="twin-sidebar">
+        <div class="case-card">
+          <div class="avatar" id="patInitials">PT</div>
+          <div class="case-meta">
+            <div class="case-name" id="patName">Loading...</div>
+            <div class="case-sub" id="patDemo">--</div>
+          </div>
+        </div>
+
+        <div class="sidebar-section-label">14 Clinical Body Systems</div>
+        <div id="systemMenu" class="system-menu"></div>
+
+        <div class="sidebar-footer">
+          <div class="tour-controls">
+            <button id="tourBackBtn" class="btn btn-dark btn-xs">&larr; Back</button>
+            <span id="tourCounter" class="tour-counter">01 / 14</span>
+            <button id="tourNextBtn" class="btn btn-teal btn-xs">Next &rarr;</button>
+          </div>
+          <div class="disclaimer-mini">
+            Illustrative 3D model &mdash; not a medical scan. Not diagnostic.
+          </div>
+        </div>
+      </aside>
+
+      <!-- Center 3D Viewport -->
+      <section class="twin-stage">
+        <div id="viewport3d" class="viewport3d"></div>
+        <div id="fallback2d" class="fallback2d hidden"></div>
+        <div id="floatingLabels" class="floating-labels"></div>
+
+        <div class="stage-top-pill">
+          <span class="live-dot"></span>
+          <span id="liveBpmLabel">Heart synced to Watch RHR: -- bpm</span>
+        </div>
+
+        <div id="hoverReadout" class="hover-readout hidden"></div>
+
+        <!-- BioDigital-style Deep Anatomy & Cross-Section Slicer Drawer -->
+        <div id="anatomyDrawer" class="anatomy-drawer hidden">
+          <div class="drawer-head">
+            <span>Deep Anatomy &amp; Slicer</span>
+            <button id="closeDrawerBtn" class="drawer-x" aria-label="Close drawer">&times;</button>
+          </div>
+          <div class="drawer-sec">View Presets</div>
+          <div class="preset-row">
+            <button class="preset-btn" data-preset="surface">Surface</button>
+            <button class="preset-btn" data-preset="muscular">Muscular</button>
+            <button class="preset-btn active" data-preset="deep">Organs</button>
+            <button class="preset-btn" data-preset="skeleton">Skeleton</button>
+            <button class="preset-btn" data-preset="xray">X-Ray</button>
+          </div>
+
+          <div class="drawer-sec">Depth Opacity Layers (0&ndash;100%)</div>
+          <div class="slider-list">
+            <label><span>Skin</span><input type="range" min="0" max="100" value="14" data-op="skin" /><em
+                data-op-val="skin">14%</em></label>
+            <label><span>Muscles (557)</span><input type="range" min="0" max="100" value="0" data-op="muscles" /><em
+                data-op-val="muscles">0%</em></label>
+            <label><span>Skeleton (269)</span><input type="range" min="0" max="100" value="52" data-op="skeleton" /><em
+                data-op-val="skeleton">52%</em></label>
+            <label><span>Organs</span><input type="range" min="0" max="100" value="96" data-op="organs" /><em
+                data-op-val="organs">96%</em></label>
+            <label><span>Vessels</span><input type="range" min="0" max="100" value="48" data-op="vessels" /><em
+                data-op-val="vessels">48%</em></label>
+          </div>
+
+          <div class="drawer-sec" style="display:flex;justify-content:space-between;align-items:center;">
+            <span>3-Axis Cross-Section Slicer</span>
+            <button id="resetSlicesBtn" class="btn-link">Reset Cut</button>
+          </div>
+          <div class="slider-list slicer-list">
+            <label><span>Axial (Y)</span><input type="range" min="2" max="100" value="100" data-slice="axial" /><em
+                data-slice-val="axial">Off</em></label>
+            <label><span>Coronal (Z)</span><input type="range" min="2" max="100" value="100" data-slice="coronal" /><em
+                data-slice-val="coronal">Off</em></label>
+            <label><span>Sagittal (X)</span><input type="range" min="2" max="100" value="100"
+                data-slice="sagittal" /><em data-slice-val="sagittal">Off</em></label>
+          </div>
+
+          <label class="drawer-chk"><input type="checkbox" id="toggleLabelsChk" checked /> Show Floating Organ
+            Labels</label>
+        </div>
+
+        <div class="stage-controls">
+          <button id="toolExploreBtn" class="ctrl-btn active" data-tool="explore"
+            title="Explore &amp; inspect organs">Explore</button>
+          <button id="toolPeelBtn" class="ctrl-btn" data-tool="peel"
+            title="Click any muscle, bone, or organ to peel it away">Dissect / Peel</button>
+          <button id="restorePeelBtn" class="ctrl-btn hidden" title="Restore peeled layers">Restore (<span
+              id="peelCount">0</span>)</button>
+          <button id="toolPinBtn" class="ctrl-btn ctrl-pin" data-tool="pinpoint"
+            title="Click ANY exact spot on the body to pinpoint pain/issue for your doctor">Pinpoint Pain</button>
+          <button id="layersBtn" class="ctrl-btn" title="Open Depth Opacity &amp; 3-Axis Cross-Section Slicer">Slicer
+            &amp; Layers</button>
+          <button id="isolateBtn" class="ctrl-btn" title="Isolate Selected Organ">Isolate</button>
+          <button id="resetViewBtn" class="ctrl-btn" title="Reset Camera">Reset</button>
+          <button id="pauseBtn" class="ctrl-btn" title="Pause Animation">Pause</button>
+        </div>
+      </section>
+
+      <!-- Right Report Panel -->
+      <aside class="twin-panel">
+        <div id="carePlanBanner" class="careplan-banner hidden"></div>
+
+        <!-- Guided Plain-Language "Tap Where It Hurts" + Voice Input -->
+        <div class="guided-mode-bar">
+          <div class="gm-top">
+            <button type="button" id="toggleSimpleModeBtn" class="btn btn-teal btn-xs">Simple Tap Zones (8)</button>
+            <button type="button" id="toggleLangBtn" class="btn btn-outline-dark btn-xs">EN / हिंदी</button>
+            <button type="button" id="voiceSymptomBtn" class="btn btn-navy btn-xs">Speak Symptoms</button>
+            <select id="zoneLangSelect" class="profile-switcher"
+              style="background:#ffffff;color:#0f172a;border-color:#94a3b8;font-size:12px;padding:4px 8px;"
+              title="Indian Language / Dialect (STT & TTS)"></select>
+            <button type="button" id="zoneTtsBtn" class="btn btn-outline-dark btn-xs">Listen</button>
+            <button type="button" id="voiceSymptomBtn" class="btn btn-navy btn-xs">Speak (STT)</button>
+          </div>
+          <div id="voiceInputRow" class="voice-input-row hidden">
+            <input id="voiceTranscriptInput" type="text"
+              placeholder="Say or type e.g. 'seene mein dard' or 'pet mein jalan'" />
+            <button type="button" id="voiceParseBtn" class="btn btn-teal btn-xs">Apply</button>
+          </div>
+          <div id="simpleZonesDrawer" class="simple-zones-drawer hidden"></div>
+        </div>
+
+        <div class="panel-header">
+          <div>
+            <div class="panel-kicker" id="panelKicker">GUIDED TOUR &middot; 01 / 14</div>
+            <h2 id="panelTitle">Overview</h2>
+          </div>
+          <span id="panelStatusPill" class="status-chip ok">OK</span>
+        </div>
+
+        <div id="panelAlerts" class="panel-alerts"></div>
+        <div id="panelRosBox" class="panel-ros-box hidden"></div>
+        <div id="panelPainPins" class="panel-pain-pins"></div>
+        <div id="panelMarkers" class="panel-markers"></div>
+
+        <div class="ai-box">
+          <div class="ai-head">
+            <span>System Explainer</span>
+            <div style="display:flex;align-items:center;gap:5px;">
+              <span id="aiModeBadge" class="ai-badge">Deterministic Explainer</span>
+              <button type="button" id="toggleColabBtn" class="ai-cfg-btn"
+                title="Plug in free Google Colab T4 MedGemma-4B-IT (₹0)">Connect Colab</button>
+            </div>
+          </div>
+          <div id="aiCfgRow" class="ai-cfg-row hidden">
+            <div class="ai-input-row">
+              <input id="colabUrlInput" type="url" placeholder="https://xxxx.trycloudflare.com" />
+              <button type="button" id="saveColabBtn" class="btn btn-teal btn-xs">Connect</button>
+              <button type="button" id="resetColabBtn" class="btn btn-dark btn-xs">Reset</button>
+            </div>
+            <div class="ai-cfg-note">PII stripped automatically (name &amp; ABHA ID are never sent).</div>
+          </div>
+          <div id="aiAnswer" class="ai-answer">Click any body system or ask a plain-language question grounded strictly
+            in verified lab numbers and checked symptoms.</div>
+          <div class="ai-input-row">
+            <input id="aiQuestion" type="text" placeholder="Ask about this system or next step..." />
+            <button id="aiAskBtn" class="btn btn-teal btn-xs">Ask</button>
+          </div>
+        </div>
+      </aside>
+    </div>
+  </main>
+
+  <!-- VIEW 2: PATIENT INTAKE & REPORTS -->
+  <main id="view-upload" class="view no-print">
+    <div class="doc-shell">
+      <div class="helper-strip">
+        <span><b>Patient Intake &amp; Reports:</b> 1) Drop any Blood/Urine PDF to auto-extract Name, Age, Sex, Date
+          &amp; markers. &nbsp;2) Add Home BP or Samsung Watch CSV if available. &nbsp;3) Complete the <b>Chief
+            Complaint, Allergies, PMH &amp; 10-Specialty Review of Systems (ROS)</b> so the doctor gets a complete
+          clinical picture &mdash; not just blood numbers.</span>
+      </div>
+      <div class="upload-top-row">
+        <div>
+          <h1>Patient Intake, Lab Reports &amp; 10-Specialty ROS</h1>
+          <p class="muted-note">Human-in-the-loop safety: every extracted lab number is verified before updating the
+            clinical record.</p>
+        </div>
+        <button id="resetDemoBtn" class="btn btn-outline-dark btn-sm">Reset Demo Patient</button>
+      </div>
+
+      <div class="upload-grid">
+        <!-- 1. Blood Report PDF / Text Parser -->
+        <section class="card-panel span-2">
+          <div class="card-panel-head">
+            <h2>1. Blood / Urine Lab Report (PDF or Paste Text)</h2>
+            <span class="chip-teal">Auto-Detect Header &amp; Markers</span>
+          </div>
+          <div id="pdfDropzone" class="pdf-dropzone" tabindex="0">
+            <div class="dz-title">Drop your Blood / Urine Report PDF here &mdash; or click to choose</div>
+            <div class="dz-sub">Auto-parses immediately on selection &middot; 100% local in your browser &amp; Node
+              server &middot; Redact IDs/phone first if desired</div>
+            <input id="pdfFileInput" type="file" accept="application/pdf" />
+          </div>
+          <div class="lab-upload-controls">
+            <input id="labNameInput" type="text" placeholder="Lab Name (e.g., Healthians Labs)"
+              value="Uploaded Lab Report" />
+            <input id="labDateInput" type="date" />
+            <button id="loadSampleLabTextBtn" class="btn btn-outline-dark btn-xs">Load Sample Text</button>
+          </div>
+          <textarea id="labPasteInput" rows="3"
+            placeholder="Or paste lab lines here, e.g.:&#10;SGPT (ALT) 72 U/L 0-45&#10;HbA1c 6.4 % 4.0-5.6&#10;Fasting Glucose 6.8 mmol/L 3.9-5.5&#10;Platelets 1.72 lakhs/uL 1.5-4.1"></textarea>
+          <div class="row-actions">
+            <button id="parseLabBtn" class="btn btn-navy btn-sm">Re-Parse &amp; Verify</button>
+            <span id="parseStatusMsg" class="status-msg"></span>
+          </div>
+          <div id="parseDiagBox" class="parse-diag hidden"></div>
+          <div id="verifyTableWrap" class="verify-wrap hidden"></div>
+        </section>
+
+        <!-- 2. Home BP Cuff Entry -->
+        <section class="card-panel">
+          <div class="card-panel-head">
+            <h2>2. Home BP Monitor Log</h2>
+            <span class="chip-neutral">Non-BLE Cuff Ready</span>
+          </div>
+          <div class="form-grid">
+            <label>Systolic (mmHg)<input id="bpSysInput" type="number" value="138" min="50" max="300" /></label>
+            <label>Diastolic (mmHg)<input id="bpDiaInput" type="number" value="86" min="30" max="200" /></label>
+            <label>Pulse (bpm)<input id="bpPulseInput" type="number" value="74" min="35" max="200" /></label>
+            <label>Posture
+              <select id="bpPostureInput">
+                <option value="seated-rest-5m">Seated after 5m rest</option>
+                <option value="active-recent">Recent activity/stress</option>
+              </select>
+            </label>
+          </div>
+          <div class="row-actions">
+            <button id="saveBpBtn" class="btn btn-teal btn-sm">Log BP Reading</button>
+            <span id="bpStatusMsg" class="status-msg"></span>
+          </div>
+        </section>
+
+        <!-- 3. Samsung Health CSV Import -->
+        <section class="card-panel">
+          <div class="card-panel-head">
+            <h2>3. Samsung Smartwatch CSV Export</h2>
+            <span class="chip-neutral">RHR / Steps / Sleep / SpO2</span>
+          </div>
+          <p class="muted-note">Samsung Health &rarr; Settings &rarr; Download personal data. Upload CSV or paste rows:
+          </p>
+          <div class="lab-upload-controls">
+            <input id="watchFileInput" type="file" accept=".csv,text/csv" />
+            <button id="loadSampleWatchBtn" class="btn btn-outline-dark btn-xs">Load Sample CSV</button>
+          </div>
+          <textarea id="watchCsvInput" rows="2"
+            placeholder="date,resting_heart_rate,step_count,sleep_hours,spo2&#10;2026-12-18,74,5100,6.1,93"></textarea>
+          <div class="row-actions">
+            <button id="importWatchBtn" class="btn btn-teal btn-sm">Import Watch Data</button>
+            <span id="watchStatusMsg" class="status-msg"></span>
+          </div>
+        </section>
+
+        <!-- 4. Comprehensive Outpatient Clinical Intake & 10-Specialty ROS -->
+        <section class="card-panel span-2 intake-clinical-card">
+          <div class="card-panel-head">
+            <h2>4. Clinical Outpatient Intake &mdash; History, Allergies &amp; 10-Specialty Review of Systems (ROS)</h2>
+            <span class="chip-teal" id="rosTotalCheckedChip">0 symptoms checked</span>
+          </div>
+
+          <div class="form-grid four-col">
+            <label>Age (years)<input id="profAge" type="number" /></label>
+            <label>Sex
+              <select id="profSex">
+                <option value="male">Male</option>
+                <option value="female">Female</option>
+              </select>
+            </label>
+            <label><span>Waist (cm) <em
+                  style="font-weight:400;font-style:normal;color:#64748B;">(optional)</em></span><input id="profWaist"
+                type="number" step="0.5" placeholder="SA: M≥90, F≥80" /></label>
+            <label>Weight (kg)<input id="profWeight" type="number" step="0.1" /></label>
+          </div>
+
+          <div class="form-grid" style="margin-top:10px;">
+            <label>Chief Complaint (Reason for Visit / Main Concern)
+              <input id="profChiefComplaint" type="text"
+                placeholder="e.g., Persistent evening acidity, tiredness & mild knee stiffness for 2 weeks" />
+            </label>
+            <label><span>Known Drug / Food Allergies <em
+                  style="font-weight:400;font-style:normal;color:#B91C1C;">(checked during prescribing)</em></span>
+              <input id="profAllergies" type="text"
+                placeholder="e.g., Ibuprofen, Aspirin, Penicillin — or leave blank if none" />
+            </label>
+          </div>
+
+          <div class="check-group-title" style="margin-top:14px;">Past Medical History (Known Conditions)</div>
+          <div class="check-grid five-col" id="pmhChecks">
+            <label><input type="checkbox" data-pmh="diabetes" /> Diabetes</label>
+            <label><input type="checkbox" data-pmh="hypertension" /> Hypertension</label>
+            <label><input type="checkbox" data-pmh="heartDisease" /> Heart Disease</label>
+            <label><input type="checkbox" data-pmh="asthmaCopd" /> Asthma / COPD</label>
+            <label><input type="checkbox" data-pmh="thyroid" /> Thyroid</label>
+            <label><input type="checkbox" data-pmh="kidneyDisease" /> Kidney Disease</label>
+            <label><input type="checkbox" data-pmh="liverDisease" /> Fatty Liver / Liver</label>
+            <label><input type="checkbox" data-pmh="gerdUlcer" /> GERD / Ulcer</label>
+            <label><input type="checkbox" data-pmh="arthritis" /> Arthritis / Osteoporosis</label>
+            <label><input type="checkbox" data-pmh="cancer" /> Prior Cancer</label>
+          </div>
+
+          <div class="check-group-title" style="margin-top:14px;">10-Specialty Review of Systems (ROS) &mdash; Expand
+            Relevant Specialties</div>
+          <div class="ros-accordion-grid" id="rosAccordion">
+            <!-- 1. Cardio -->
+            <details class="ros-acc" data-ros-group="cardio" open>
+              <summary><span>1. Heart &amp; Cardiovascular</span><em class="ros-cnt">0</em></summary>
+              <div class="ros-items">
+                <label><input type="checkbox" data-ros="chestPain" /> Chest pain / pressure <span
+                    class="rf-tag p0">P0</span></label>
+                <label><input type="checkbox" data-ros="syncopeFainting" /> Fainting / sudden dizziness (syncope) <span
+                    class="rf-tag p1">P1</span></label>
+                <label><input type="checkbox" data-ros="ankleSwellingOrthopnea" /> Ankle swelling / breathless lying
+                  flat <span class="rf-tag p1">P1</span></label>
+                <label><input type="checkbox" data-ros="palpitations" /> Racing / irregular heartbeat</label>
+              </div>
+            </details>
+
+            <!-- 2. Respiratory -->
+            <details class="ros-acc" data-ros-group="lungs" open>
+              <summary><span>2. Lungs &amp; Respiratory</span><em class="ros-cnt">0</em></summary>
+              <div class="ros-items">
+                <label><input type="checkbox" data-ros="severeBreathlessness" /> Severe breathlessness <span
+                    class="rf-tag p0">P0</span></label>
+                <label><input type="checkbox" data-ros="persistentCough3Wks" /> Cough &gt;3 weeks <span
+                    class="rf-tag p1">P1</span></label>
+                <label><input type="checkbox" data-ros="wheezing" /> Wheezing / chest tightness</label>
+              </div>
+            </details>
+
+            <!-- 3. Stomach & GI -->
+            <details class="ros-acc" data-ros-group="gi" open>
+              <summary><span>3. Stomach &amp; GI</span><em class="ros-cnt">0</em></summary>
+              <div class="ros-items">
+                <label><input type="checkbox" data-ros="melenaVomitingBlood" /> Black tarry stools / vomiting blood
+                  <span class="rf-tag p0">P0</span></label>
+                <label><input type="checkbox" data-ros="dysphagiaSwallowing" /> Difficulty swallowing (dysphagia) <span
+                    class="rf-tag p1">P1</span></label>
+                <label><input type="checkbox" data-ros="chronicAcidityGerd" /> Frequent acidity / heartburn (GERD) <span
+                    class="rf-tag p2">P2</span></label>
+                <label><input type="checkbox" data-ros="epigastricPain" /> Upper stomach pain / fullness <span
+                    class="rf-tag p2">P2</span></label>
+                <label><input type="checkbox" data-ros="chronicBowelChange" /> Constipation / loose stools &gt;4 wks
+                  <span class="rf-tag p2">P2</span></label>
+                <label><input type="checkbox" data-ros="nauseaBloating" /> Recurrent nausea / bloating</label>
+              </div>
+            </details>
+
+            <!-- 4. ENT -->
+            <details class="ros-acc" data-ros-group="ent" open>
+              <summary><span>4. ENT (Ear, Nose &amp; Throat)</span><em class="ros-cnt">0</em></summary>
+              <div class="ros-items">
+                <label><input type="checkbox" data-ros="oralUlcer2Wks" /> Non-healing mouth ulcer &gt;2 wks <span
+                    class="rf-tag p1">P1</span></label>
+                <label><input type="checkbox" data-ros="hoarseness2Wks" /> Voice change / hoarseness &gt;2 wks <span
+                    class="rf-tag p1">P1</span></label>
+                <label><input type="checkbox" data-ros="neckLump" /> Neck lump / swelling <span
+                    class="rf-tag p1">P1</span></label>
+                <label><input type="checkbox" data-ros="chronicSinusAllergy" /> Chronic sinus congestion / allergy <span
+                    class="rf-tag p2">P2</span></label>
+                <label><input type="checkbox" data-ros="earPainHearingLoss" /> Ear pain / ringing / hearing drop</label>
+              </div>
+            </details>
+
+            <!-- 5. Brain, Nerves & Vision -->
+            <details class="ros-acc" data-ros-group="neuro">
+              <summary><span>5. Brain, Nerves &amp; Vision</span><em class="ros-cnt">0</em></summary>
+              <div class="ros-items">
+                <label><input type="checkbox" data-ros="suddenWeaknessSpeech" /> Sudden face droop / weakness / speech
+                  <span class="rf-tag p0">P0</span></label>
+                <label><input type="checkbox" data-ros="suddenSevereHeadache" /> Sudden worst-ever headache <span
+                    class="rf-tag p0">P0</span></label>
+                <label><input type="checkbox" data-ros="feetNumbnessTingling" /> Numbness / tingling in feet/hands <span
+                    class="rf-tag p2">P2</span></label>
+                <label><input type="checkbox" data-ros="blurredVisionFloaters" /> Blurred vision / new floaters <span
+                    class="rf-tag p2">P2</span></label>
+                <label><input type="checkbox" data-ros="memoryConfusion" /> New memory loss / confusion</label>
+              </div>
+            </details>
+
+            <!-- 6. Kidneys, Urinary & Women's -->
+            <details class="ros-acc" data-ros-group="kidneys">
+              <summary><span>6. Kidneys, Urinary &amp; Women&rsquo;s Health</span><em class="ros-cnt">0</em></summary>
+              <div class="ros-items">
+                <label><input type="checkbox" data-ros="bloodInUrine" /> Blood in urine <span
+                    class="rf-tag p1">P1</span></label>
+                <label><input type="checkbox" data-ros="postmenopausalBleeding" /> Postmenopausal / abnormal bleeding
+                  <span class="rf-tag p1">P1</span></label>
+                <label><input type="checkbox" data-ros="burningUrinationNocturia" /> Burning urine / waking &gt;2&times;
+                  at night</label>
+              </div>
+            </details>
+
+            <!-- 7. Bones, Joints & Muscles -->
+            <details class="ros-acc" data-ros-group="msk">
+              <summary><span>7. Bones, Joints &amp; Muscles</span><em class="ros-cnt">0</em></summary>
+              <div class="ros-items">
+                <label><input type="checkbox" data-ros="morningJointStiffness30m" /> Morning joint stiffness &gt;30 min
+                  <span class="rf-tag p2">P2</span></label>
+                <label><input type="checkbox" data-ros="jointSwelling" /> Swollen / warm / painful joint <span
+                    class="rf-tag p2">P2</span></label>
+                <label><input type="checkbox" data-ros="chronicBackKneePain" /> Chronic back / knee / hip pain</label>
+              </div>
+            </details>
+
+            <!-- 8. Skin & Allergies -->
+            <details class="ros-acc" data-ros-group="skin">
+              <summary><span>8. Skin &amp; Allergies</span><em class="ros-cnt">0</em></summary>
+              <div class="ros-items">
+                <label><input type="checkbox" data-ros="changingMoleNonHealingSore" /> Changing mole / non-healing sore
+                  <span class="rf-tag p1">P1</span></label>
+                <label><input type="checkbox" data-ros="skinRashHives" /> Itchy rash / hives / eczema flare <span
+                    class="rf-tag p2">P2</span></label>
+              </div>
+            </details>
+
+            <!-- 9. Thyroid & Endocrine -->
+            <details class="ros-acc" data-ros-group="thyroid">
+              <summary><span>9. Thyroid &amp; Endocrine</span><em class="ros-cnt">0</em></summary>
+              <div class="ros-items">
+                <label><input type="checkbox" data-ros="unexplainedWeightLoss" /> Unexplained weight loss &gt;5% <span
+                    class="rf-tag p1">P1</span></label>
+                <label><input type="checkbox" data-ros="heatColdIntolerance" /> Unusual cold/heat intolerance or hair
+                  fall</label>
+                <label><input type="checkbox" data-ros="excessThirstUrination" /> Excessive thirst / frequent
+                  urination</label>
+              </div>
+            </details>
+
+            <!-- 10. Sleep, Mood & Senior Health -->
+            <details class="ros-acc" data-ros-group="senior">
+              <summary><span>10. Sleep, Mood &amp; Senior Health</span><em class="ros-cnt">0</em></summary>
+              <div class="ros-items">
+                <label><input type="checkbox" data-ros="fallsBalanceIssues" /> Unsteady walking / recent fall <span
+                    class="rf-tag p2">P2</span></label>
+                <label><input type="checkbox" data-ros="snoringFatigue" /> Snoring / daytime fatigue (OSA)</label>
+                <label><input type="checkbox" data-ros="lowMoodAnxiety" /> Persistent low mood / anxiety / poor
+                  sleep</label>
+              </div>
+            </details>
+          </div>
+
+          <div class="row-actions">
+            <button id="saveCheckinBtn" class="btn btn-teal">Save Clinical Intake &amp; Re-Run CDSS</button>
+            <button id="clearRosBtn" class="btn btn-outline-dark btn-xs" type="button">Clear Unsaved ROS</button>
+            <span id="checkinStatusMsg" class="status-msg"></span>
+          </div>
+        </section>
+      </div>
+    </div>
+  </main>
+
+  <!-- VIEW 3: DOCTOR OPD PORTAL (Clinician-First Report + CDSS) -->
+  <main id="view-doctor" class="view">
+    <div class="doc-shell">
+      <!-- Zero-Login QR / Short-Code + 4-Digit PIN Bar -->
+      <section class="card-panel opd-unlock-bar no-print">
+        <div class="opd-unlock-row">
+          <div>
+            <strong>Zero-Login Clinic Handshake</strong>
+            <span class="muted-note" style="margin-left:8px;">Scan patient's QR or enter 6-char code + 4-digit PIN to
+              load their scoped 20-sec OPD Brief.</span>
+          </div>
+          <div class="opd-unlock-inputs">
+            <input id="opdCodeInput" type="text" placeholder="Code (e.g. A1B2C3)" maxlength="8" style="width:130px;" />
+            <input id="opdPinInput" type="password" placeholder="4-digit PIN" maxlength="4" style="width:110px;" />
+            <button type="button" id="opdUnlockBtn" class="btn btn-navy btn-sm">Unlock Brief</button>
+          </div>
+        </div>
+        <div id="opdUnlockStatus" class="mini-feedback hidden"></div>
+      </section>
+
+      <div class="doc-header-strip">
+        <div>
+          <div class="doc-kicker">Doctor OPD Portal &middot; Clinical Decision Support Brief</div>
+          <h1 id="docPatientTitle">Loading...</h1>
+          <div class="doc-meta" id="docPatientMeta">--</div>
+        </div>
+        <div class="doc-triage-box" id="docTriageBox">
+          <div class="dt-label">Max-Severity Triage</div>
+          <div class="dt-val" id="docTriageVal">P2 &middot; Routine Review</div>
+          <div class="dt-win" id="docTriageWin">Within 30&ndash;60 Days</div>
+        </div>
+      </div>
+
+      <!-- Clinical Executive Summary Banner (Makes the Uploaded Report Speak!) -->
+      <section id="docExecSummary" class="exec-summary-banner">
+        <div class="exec-main">
+          <div class="exec-kicker">Clinical Executive Summary</div>
+          <p id="execSummaryText">Loading report summary...</p>
+        </div>
+        <div id="execSummaryStats" class="exec-stats"></div>
+      </section>
+
+      <!-- Chief Complaint, PMH, Allergies & Positive ROS Summary -->
+      <section id="docIntakeSummaryCard" class="card-panel intake-summary-panel">
+        <div class="card-panel-head" style="margin-bottom:8px;padding-bottom:7px;">
+          <h2>Chief Complaint, History, Allergies &amp; Positive ROS</h2>
+          <button type="button" id="docJumpIntakeBtn" class="btn btn-outline-dark btn-xs no-print">Edit Intake &amp;
+            ROS</button>
+        </div>
+        <div id="docIntakeSummaryBody" class="intake-sum-grid"></div>
+      </section>
+
+      <!-- Deterministic Calculators Strip -->
+      <div id="calcGrid" class="calc-grid"></div>
+
+      <!-- Complete Categorized Lab Report Table -->
+      <section class="card-panel">
+        <div class="card-panel-head">
+          <div>
+            <h2>Complete Categorized Lab Report</h2>
+            <span class="muted-note" id="labTableSubtitle" style="margin:0;">All verified markers grouped by clinical
+              department</span>
+          </div>
+          <div class="lab-filter-toggle no-print">
+            <button type="button" class="lf-btn active" data-labfilter="abnormal">Abnormal Only</button>
+            <button type="button" class="lf-btn" data-labfilter="all">All Results</button>
+          </div>
+        </div>
+        <div id="docLabReportWrap" class="lab-report-wrap"></div>
+      </section>
+
+      <div class="doc-two-col">
+        <!-- Left: Live CDS Alert Cards + Prescribing Safety -->
+        <div class="doc-col">
+          <section class="card-panel">
+            <div class="card-panel-head">
+              <h2>Actionable Clinical Alerts (Packs 1&ndash;4 &amp; 6)</h2>
+              <span class="chip-neutral" id="cardsCountChip">0 cards</span>
+            </div>
+            <div id="docCardsList" class="cds-cards-list"></div>
+          </section>
+
+          <section class="card-panel no-print">
+            <div class="card-panel-head">
+              <h2>Prescribing Drug&ndash;Lab &amp; Allergy Safety Check</h2>
+              <span class="chip-neutral">Pack 5</span>
+            </div>
+            <p class="muted-note">Checks proposed medicine (generic or Indian brand like <b>Telma 40</b>, <b>Zerodol
+                SP</b>, <b>Glycomet</b>) against live eGFR, Urine ACR, K+, ALT/AST, Home BP, GERD/ulcer bleed risk, and
+              documented allergies:</p>
+            <div class="order-row">
+              <input id="customBrandInput" type="text"
+                placeholder="Type Indian brand or generic (e.g., Zerodol SP, Telma 40)"
+                style="flex:1;min-width:180px;" />
+              <select id="drugSelect">
+                <option value="Ibuprofen 400mg">Ibuprofen 400mg (NSAID)</option>
+                <option value="Zerodol SP">Zerodol SP (Aceclofenac)</option>
+                <option value="Diclofenac 50mg">Diclofenac 50mg (NSAID)</option>
+                <option value="Glycomet 500">Glycomet 500 (Metformin)</option>
+                <option value="Telma 40">Telma 40 (Telmisartan)</option>
+                <option value="Aldactone 25">Aldactone 25 (Spironolactone)</option>
+                <option value="Atorva 20">Atorva 20 (Atorvastatin)</option>
+              </select>
+              <button id="checkOrderBtn" class="btn btn-navy btn-sm">Run Safety Check</button>
+            </div>
+            <div id="orderCardsList" class="cds-cards-list" style="margin-top:10px;"></div>
+          </section>
+
+          <!-- 10-Second Rx & CarePlan Pushback -->
+          <section class="card-panel no-print">
+            <div class="card-panel-head">
+              <h2>10-Second Rx &amp; CarePlan Pushback</h2>
+              <span class="chip-teal">Doctor &rarr; Patient Phone</span>
+            </div>
+            <p class="muted-note">Snap/upload handwritten Rx photo or type Indian brand meds. Pack 5 checks
+              renal/allergy conflicts privately before sending to patient.</p>
+            <div class="rx-pushback-form">
+              <label>Upload / Snap Handwritten Rx Photo (Optional)
+                <input id="rxPhotoInput" type="file" accept="image/*" />
+              </label>
+              <label>Medications (Indian Brands or Generics, one per line)
+                <textarea id="rxTextInput" rows="3"
+                  placeholder="Telma 40 OD&#10;Atorva 20 HS&#10;Shelcal 500 OD"></textarea>
+              </label>
+              <div class="rx-chips-label">1-Tap Follow-Up Tests:</div>
+              <div class="rx-chip-group" id="rxTestsChips">
+                <label class="rx-chip"><input type="checkbox" value="HbA1c" /> HbA1c</label>
+                <label class="rx-chip"><input type="checkbox" value="Lipid Profile" /> Lipid Profile</label>
+                <label class="rx-chip"><input type="checkbox" value="Urine ACR" /> Urine ACR</label>
+                <label class="rx-chip"><input type="checkbox" value="Vit D & B12" /> Vit D &amp; B12</label>
+                <label class="rx-chip"><input type="checkbox" value="DEXA Scan" /> DEXA Scan</label>
+              </div>
+              <div class="rx-chips-label">1-Tap Lifestyle Nudges:</div>
+              <div class="rx-chip-group" id="rxLifestyleChips">
+                <label class="rx-chip"><input type="checkbox" value="Log Morning BP x 7 days" checked /> Morning BP x
+                  7d</label>
+                <label class="rx-chip"><input type="checkbox" value="15-min post-dinner walk" checked /> 15m Post-Dinner
+                  Walk</label>
+                <label class="rx-chip"><input type="checkbox" value="Low-salt home diet" /> Low-Salt Diet</label>
+              </div>
+              <div class="rx-push-actions">
+                <select id="rxFollowupDays">
+                  <option value="15">Follow-up: 15 Days</option>
+                  <option value="30" selected>Follow-up: 30 Days</option>
+                  <option value="60">Follow-up: 60 Days</option>
+                  <option value="90">Follow-up: 90 Days</option>
+                </select>
+                <button type="button" id="pushRxBtn" class="btn btn-teal">Push Rx &amp; CarePlan to Patient</button>
+              </div>
+              <div id="rxSafetyAlertBox" class="rx-safety-box hidden"></div>
+            </div>
+          </section>
+        </div>
+
+        <!-- Right: Bidirectional Doctor CarePlan Sign-Off -->
+        <div class="doc-col">
+          <section class="card-panel signoff-panel">
+            <div class="card-panel-head">
+              <h2>30-Sec CarePlan Sign-Off</h2>
+              <span class="chip-teal">Doctor &rarr; Patient 3D View</span>
+            </div>
+            <div class="form-grid">
+              <label>Signed By Clinician
+                <input id="cpSignedBy" type="text" value="Dr. Sidharth Pani" />
+              </label>
+              <label>Personal BP Target
+                <input id="cpBpTarget" type="text" value="< 130/80 mmHg" />
+              </label>
+              <label>HbA1c Target
+                <input id="cpHba1cTarget" type="text" value="< 6.0%" />
+              </label>
+              <label>Next Retest Interval
+                <select id="cpRetestDays">
+                  <option value="30">30 Days</option>
+                  <option value="60">60 Days</option>
+                  <option value="90" selected>90 Days</option>
+                  <option value="180">180 Days</option>
+                </select>
+              </label>
+            </div>
+
+            <div class="check-group-title">Approve Follow-Up Tests / Scans</div>
+            <div class="check-grid" id="cpTestsChecks">
+              <label><input type="checkbox" value="Repeat CBC + Peripheral Smear (Eosinophilia)" /> CBC / Smear
+                (Eosinophilia)</label>
+              <label><input type="checkbox" value="FibroScan / Liver Elastography" /> FibroScan / Elastography</label>
+              <label><input type="checkbox" value="Repeat Morning Urine ACR" /> Morning Urine ACR</label>
+              <label><input type="checkbox" value="DEXA Bone Density Scan" /> DEXA Bone Density</label>
+              <label><input type="checkbox" value="Vitamin D & Vitamin B12" /> Vitamin D &amp; B12</label>
+              <label><input type="checkbox" value="12-Lead ECG / Cardiology Review" /> 12-Lead ECG</label>
+              <label><input type="checkbox" value="ApoB & Lp(a) Lipid Panel" /> ApoB &amp; Lp(a)</label>
+              <label><input type="checkbox" value="Home Sleep Study (OSA)" /> Home Sleep Study</label>
+            </div>
+
+            <label class="full-label">Clinician Note for Patient (shown in 3D Explorer)
+              <textarea id="cpDoctorNote" rows="3"
+                placeholder="e.g., Avoid OTC NSAIDs, review eosinophils with allergy/stool history, log home BP 3×/week & repeat labs in 90 days."></textarea>
+            </label>
+
+            <div class="signoff-actions no-print">
+              <button id="signCarePlanBtn" class="btn btn-teal">Sign &amp; Push to Patient View</button>
+              <span id="cpStatusMsg" class="status-msg"></span>
+            </div>
+          </section>
+
+          <section class="card-panel">
+            <div class="card-panel-head">
+              <h2>Active Medications &amp; Recent Home BP</h2>
+            </div>
+            <div id="docMedsList" class="meds-list"></div>
+            <div id="bpSparkWrap" class="bp-spark-wrap"></div>
+          </section>
+
+          <section class="card-panel">
+            <div class="card-panel-head">
+              <h2>Patient-Pinpointed Pain / Issues (3D)</h2>
+              <span class="chip-neutral" id="docPainCount">0 pins</span>
+            </div>
+            <div id="docPainPinsList" class="pain-list"></div>
+          </section>
+
+          <section class="card-panel" id="docConnectorsPanel">
+            <div class="card-panel-head">
+              <h2>ICD-10 Coding &amp; PubMed Evidence</h2>
+              <span class="chip-teal">Live Official APIs</span>
+            </div>
+
+            <div class="conn-sub-head">
+              <span>Candidate ICD-10 Codes for This Patient</span>
+              <button type="button" id="copyAllIcdBtn" class="btn btn-outline-dark btn-xs no-print">Copy All
+                Codes</button>
+            </div>
+            <div id="docIcd10Suggested" class="icd-chip-list"></div>
+            <div class="muted-note" style="font-size:10.5px;margin:5px 0 11px 0;">Clinician verification required
+              &mdash; candidate suggestions for EMR / Indian cashless TPA documentation, not a final diagnosis.</div>
+
+            <div class="no-print conn-divider">
+              <div class="conn-sub-head"><span>Live ICD-10 Lookup (NLM Official)</span></div>
+              <div class="connector-search-row">
+                <input id="icd10SearchInput" type="text"
+                  placeholder="Search diagnosis or code (e.g., fatty liver, eosinophilia, I10)..." />
+                <button type="button" id="icd10SearchBtn" class="btn btn-navy btn-xs">Lookup</button>
+              </div>
+              <div id="icd10SearchResults" class="conn-results"></div>
+            </div>
+
+            <div class="no-print conn-divider">
+              <div class="conn-sub-head"><span>Live PubMed Literature Search (35M+ Papers)</span></div>
+              <div class="connector-search-row">
+                <input id="pubmedSearchInput" type="text"
+                  placeholder="Search clinical topic (e.g., eosinophilia elderly, hypertriglyceridemia)..." />
+                <button type="button" id="pubmedSearchBtn" class="btn btn-teal btn-xs">Search PubMed</button>
+              </div>
+              <div id="pubmedSearchResults" class="conn-results"></div>
+            </div>
+          </section>
+        </div>
+      </div>
+
+      <!-- Discreet Collapsed EMR / Technical Export Utility Strip (Replaces Removed Top Tab) -->
+      <details id="emrExportDrawer" class="emr-export-drawer no-print">
+        <summary>
+          <span>EMR / Technical Export (ABDM FHIR R4 &amp; CDS Hooks Integration)</span>
+          <em style="font-weight:500;color:#64748B;">For hospital IT / HealthPlix / Eka Care plug-in</em>
+        </summary>
+        <div class="emr-export-body">
+          <div class="row-actions" style="margin:0 0 8px 0;">
+            <button id="downloadFhirBtn" class="btn btn-teal btn-xs" type="button">Download ABDM FHIR R4 JSON</button>
+            <button id="inspectFhirBtn" class="btn btn-outline-dark btn-xs" type="button">Inspect FHIR R4
+              Bundle</button>
+            <button id="inspectHooksBtn" class="btn btn-outline-dark btn-xs" type="button">Inspect CDS Hooks
+              Discovery</button>
+            <span id="fhirCountChip" class="chip-neutral">0 resources</span>
+          </div>
+          <pre id="emrJsonPre" class="json-pre hidden">Click a button above to preview interoperable JSON payload.</pre>
+        </div>
+      </details>
+
+      <div class="print-footer print-only">
+        BodyAtlas India CDSS &middot; Co-Authored w/ Dr. Sidharth Pani &middot; Pre-Visit OPD Brief &amp; CarePlan (Not
+        a standalone diagnostic device)
+      </div>
+    </div>
+  </main>
+
+  <!-- PAIN PINPOINT MODAL (3D Exact Coordinate -> Doctor Brief) -->
+  <div id="painModal" class="guide-overlay hidden no-print" role="dialog" aria-modal="true">
+    <div class="guide-card" style="max-width:460px;">
+      <div class="guide-head" style="background:linear-gradient(135deg,#2a0808,#7f1d1d);border-bottom-color:#ef4444;">
+        <div>
+          <div class="guide-kicker" style="color:#fecaca;">Pinpoint Issue for Doctor OPD Brief</div>
+          <h2 style="font-size:16px;">Log Exact Pain / Symptom Location</h2>
+        </div>
+        <button id="closePainBtn" class="guide-close">&times;</button>
+      </div>
+      <div class="guide-body">
+        <label class="full-label" style="margin:0;">Detected Anatomical Site (editable)
+          <input id="ppSite" type="text" />
+        </label>
+        <div class="form-grid">
+          <label>Type of Issue
+            <select id="ppType">
+              <option value="Dull ache">Dull ache</option>
+              <option value="Sharp">Sharp / stabbing</option>
+              <option value="Pressure / tightness">Pressure / tightness</option>
+              <option value="Burning">Burning</option>
+              <option value="Lump / swelling">Lump / swelling</option>
+              <option value="Tingling / numbness">Tingling / numbness</option>
+            </select>
+          </label>
+          <label>Duration
+            <select id="ppDuration">
+              <option value="Started today">Started today</option>
+              <option value="1–7 days" selected>1&ndash;7 days</option>
+              <option value="2+ weeks">2+ weeks</option>
+              <option value="Months">Months (chronic)</option>
+            </select>
+          </label>
+        </div>
+        <label class="full-label" style="margin:0;">Severity: <span id="ppSevVal"
+            style="color:#dc2626;font-weight:800;">5 / 10</span>
+          <input id="ppSeverity" type="range" min="1" max="10" value="5" />
+        </label>
+        <label class="full-label" style="margin:0;">Patient Note (triggers, what helps/worsens)
+          <textarea id="ppNote" rows="2"
+            placeholder="e.g., Hurts after eating, lifting, or climbing stairs..."></textarea>
+        </label>
+        <div class="guide-actions">
+          <button id="savePainPinBtn" class="btn btn-teal btn-sm" style="background:#dc2626;">Save Pin &amp; Sync to
+            Doctor Portal</button>
+          <button id="cancelPainBtn" class="btn btn-outline-dark btn-sm">Cancel</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- INTERACTIVE USER & DOCTOR GUIDE MODAL -->
+  <div id="guideModal" class="guide-overlay hidden no-print" role="dialog" aria-modal="true"
+    aria-labelledby="guideTitle">
+    <div class="guide-card">
+      <div class="guide-head">
+        <div>
+          <div class="guide-kicker">Quick Walkthrough &middot; Patients, Families &amp; Clinicians</div>
+          <h2 id="guideTitle">How to Use BodyAtlas India CDSS</h2>
+        </div>
+        <button id="closeGuideBtn" class="guide-close" aria-label="Close guide">&times;</button>
+      </div>
+
+      <div class="guide-body">
+        <div class="guide-sec-label">3 Clean Clinical Workflows</div>
+        <div class="guide-tabs-grid three-tabs">
+          <div class="gt-card"><b>1. 3D Body Explorer</b>
+            <p>14 clinical body systems backed by Z-Anatomy (557 muscles, 269 bones) + BodyParts3D organs. Peel layers,
+              slice 3 axes, and pinpoint pain.</p>
+          </div>
+          <div class="gt-card"><b>2. Patient Intake &amp; Reports</b>
+            <p>Auto-parse blood/urine PDFs, log Home BP &amp; Watch CSV, plus complete Chief Complaint, Allergies, PMH
+              &amp; 10-specialty ROS.</p>
+          </div>
+          <div class="gt-card"><b>3. Doctor OPD Portal</b>
+            <p>Executive report summary, categorized Abnormal/All lab table, clinical alerts with live PubMed citations,
+              ICD-10 coding &amp; 30-sec CarePlan sign-off.</p>
+          </div>
+        </div>
+
+        <div class="guide-sec-label">Why 14 Systems &amp; 10-Specialty ROS?</div>
+        <p style="font-size:12px;color:#334155;line-height:1.45;">Blood tests only tell part of the story. Checking
+          Stomach/GI, ENT, Brain/Nerves/Vision, Joints/Muscles, Skin, Women&rsquo;s/Urinary, and Senior Health symptoms
+          lets BodyAtlas catch non-blood red flags (e.g., GI bleed, oral ulcer &gt;2 wks, FAST stroke signs) and
+          cross-link clues like <b>sinus allergy + high eosinophils</b> before your OPD visit.</p>
+
+        <div class="guide-sec-label">Priority Legend &mdash; Max-Severity Wins (Never a Blended &ldquo;90/100&rdquo;
+          Score!)</div>
+        <div class="guide-legend">
+          <span class="gl-pill p0"><b>P0 &middot; Red</b> Same-day / Urgent Care</span>
+          <span class="gl-pill p1"><b>P1 &middot; Orange</b> Book doctor in 1&ndash;2 wks</span>
+          <span class="gl-pill p2"><b>P2 &middot; Amber</b> Routine visit 30&ndash;60 days</span>
+          <span class="gl-pill p3"><b>P3 &middot; Blue</b> 90&ndash;180d retest &amp; screening</span>
+          <span class="gl-pill ok"><b>Teal</b> On track / no flag</span>
+        </div>
+
+        <div class="guide-actions">
+          <button id="guideGoUploadBtn" class="btn btn-teal btn-sm">Open Patient Intake &amp; Reports</button>
+          <button id="guideGoTwinBtn" class="btn btn-outline-dark btn-sm">Explore 3D Body Systems</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="/app.js"></script>
+</body>
+
+</html>

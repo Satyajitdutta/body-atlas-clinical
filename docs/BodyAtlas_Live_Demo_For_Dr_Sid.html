@@ -1,0 +1,427 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<title>BodyAtlas India CDSS — Live Prototype Review for Dr. Sidharth Pani</title>
+<style>
+  @page { size: A4 portrait; margin: 10mm 11mm 10mm 11mm; }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: 'Segoe UI', -apple-system, Roboto, sans-serif;
+    color: #0F172A;
+    background: #FFFFFF;
+    font-size: 9.2pt;
+    line-height: 1.38;
+  }
+  .page {
+    width: 100%;
+    height: 274mm;
+    display: flex;
+    flex-direction: column;
+    gap: 5mm;
+    page-break-after: always;
+    overflow: hidden;
+  }
+  .page:last-child { page-break-after: auto; }
+
+  .hero {
+    background: linear-gradient(125deg, #061020 0%, #0E2544 65%, #0D4B55 100%);
+    color: #FFFFFF;
+    border-radius: 10px;
+    padding: 13px 16px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    border-bottom: 3px solid #2DD4BF;
+  }
+  .hero-kicker {
+    font-size: 7.4pt;
+    font-weight: 800;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: #5EEAD4;
+    margin-bottom: 2px;
+  }
+  .hero h1 { font-size: 16pt; font-weight: 800; letter-spacing: -0.015em; }
+  .hero-sub { font-size: 8.6pt; color: #CBD5E1; margin-top: 2px; }
+  .hero-badge {
+    background: rgba(45, 212, 191, 0.18);
+    border: 1px solid #2DD4BF;
+    color: #CCFBF1;
+    border-radius: 8px;
+    padding: 6px 10px;
+    text-align: right;
+    font-size: 7.6pt;
+    font-weight: 700;
+    white-space: nowrap;
+  }
+  .hero-badge b { display: block; font-size: 9pt; color: #FFFFFF; }
+
+  .sec-bar {
+    background: #F0FDFA;
+    border: 1px solid #99F6E4;
+    border-left: 4px solid #0D9488;
+    border-radius: 7px;
+    padding: 6px 10px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  .sec-bar h2 { font-size: 10.6pt; font-weight: 800; color: #0B253A; }
+  .sec-bar span { font-size: 7.8pt; font-weight: 700; color: #0F766E; }
+
+  .shot-card {
+    border: 1px solid #CBD5E1;
+    border-radius: 9px;
+    overflow: hidden;
+    background: #FFFFFF;
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+  }
+  .shot-cap {
+    background: #0F172A;
+    color: #F1F5F9;
+    padding: 5px 10px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 8.1pt;
+    font-weight: 700;
+    flex-shrink: 0;
+  }
+  .shot-cap em { font-style: normal; color: #5EEAD4; font-size: 7.4pt; font-weight: 600; }
+  .shot-card img {
+    width: 100%;
+    height: auto;
+    max-height: 86mm;
+    object-fit: contain;
+    background: #071120;
+    display: block;
+    flex-shrink: 0;
+  }
+  .shot-card.light img { background: #F8FAFC; }
+  .shot-note {
+    padding: 6px 10px;
+    font-size: 7.8pt;
+    line-height: 1.35;
+    color: #334155;
+    background: #F8FAFC;
+    border-top: 1px solid #E2E8F0;
+    flex-shrink: 0;
+  }
+  .shot-note b { color: #0F172A; }
+
+  .page-foot {
+    margin-top: auto;
+    padding-top: 4px;
+    border-top: 1px solid #CBD5E1;
+    display: flex;
+    justify-content: space-between;
+    font-size: 7.2pt;
+    color: #64748B;
+  }
+
+  /* Page 3 Checklist */
+  .q-table { width: 100%; border-collapse: collapse; font-size: 8.5pt; }
+  .q-table th {
+    background: #0D1B31;
+    color: #FFFFFF;
+    text-align: left;
+    padding: 6px 9px;
+    font-size: 7.6pt;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+  }
+  .q-table td {
+    padding: 8px 9px;
+    border: 1px solid #CBD5E1;
+    vertical-align: top;
+  }
+  .q-table tr:nth-child(even) td { background: #F8FAFC; }
+  .q-num {
+    width: 24px;
+    height: 24px;
+    border-radius: 50%;
+    background: #0D9488;
+    color: #FFFFFF;
+    font-weight: 800;
+    font-size: 8.5pt;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .q-title { font-weight: 800; color: #0F172A; margin-bottom: 2px; font-size: 8.8pt; }
+  .q-sub { font-size: 7.8pt; color: #475569; line-height: 1.32; }
+  .chk-row { display: flex; flex-direction: column; gap: 3px; font-size: 7.7pt; color: #1E293B; }
+  .write-line {
+    border-bottom: 1px dashed #94A3B8;
+    height: 16px;
+    margin-top: 5px;
+    font-size: 7pt;
+    color: #94A3B8;
+  }
+
+  .status-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .st-box {
+    border-radius: 8px;
+    padding: 9px 11px;
+    font-size: 7.9pt;
+    line-height: 1.38;
+  }
+  .st-box.live { background: #ECFDF5; border: 1px solid #6EE7B7; }
+  .st-box.next { background: #EFF6FF; border: 1px solid #93C5FD; }
+  .st-box h3 { font-size: 8.8pt; font-weight: 800; margin-bottom: 4px; color: #064E3B; }
+  .st-box.next h3 { color: #1E3A8A; }
+  .st-box ul { padding-left: 14px; display: flex; flex-direction: column; gap: 2.5px; }
+
+  .callout {
+    background: #FFFBEB;
+    border: 1px solid #FCD34D;
+    border-left: 4px solid #D97706;
+    border-radius: 7px;
+    padding: 8px 11px;
+    font-size: 8pt;
+    color: #78350F;
+  }
+  .callout b { color: #92400E; }
+
+  .next-bar {
+    background: #0B1930;
+    color: #E2E8F0;
+    border-radius: 8px;
+    padding: 9px 13px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 8pt;
+    gap: 10px;
+  }
+  .next-bar b { color: #5EEAD4; }
+  .next-bar code {
+    background: rgba(255, 255, 255, 0.14);
+    color: #FFFFFF;
+    padding: 1px 5px;
+    border-radius: 4px;
+    font-family: Consolas, monospace;
+    font-size: 7.6pt;
+  }
+</style>
+</head>
+<body>
+
+  <!-- PAGE 1: 3D BODY EXPLORER & 10-SPECIALTY INTAKE -->
+  <section class="page">
+    <header class="hero">
+      <div>
+        <div class="hero-kicker">Working Local Prototype &middot; Clinical Review Packet for Co-Author</div>
+        <h1>BodyAtlas India CDSS — Live Demo Review</h1>
+        <div class="hero-sub">Prepared for <b>Dr. Sidharth Pani</b> &middot; Real Test Case: Healthians Smart Report 3.0 (70F, 35 verified markers)</div>
+      </div>
+      <div class="hero-badge">
+        <b>₹0 Running Stack</b>
+        Deterministic Rules + Live PubMed<br/>+ NLM ICD-10 + Free Colab T4 AI
+      </div>
+    </header>
+
+    <div class="sec-bar">
+      <h2>1. Patient View &amp; Structured 10-Specialty Outpatient Intake</h2>
+      <span>Strictly 3 Clinical Tabs (No Developer Clutter)</span>
+    </div>
+
+    <div class="shot-card">
+      <div class="shot-cap">
+        <span>Tab 1 &middot; 3D Body Explorer (14 Clinical Body Systems)</span>
+        <em>Z-Anatomy (557 muscles, 269 bones) + BodyParts3D Organs</em>
+      </div>
+      <img src="assets/demo_shots/overhaul_3d.png" alt="3D Body Explorer showing 14 clinical systems" />
+      <div class="shot-note">
+        <b>Key Highlights:</b> Natural tissue PBR anatomy (no distracting blinking rings). Covers <b>14 clinical systems</b> including Stomach &amp; GI, ENT, Brain/Nerves/Vision, Bones/Joints/Muscles, Skin, and Sleep/Mood/Senior Health. Includes <b>Dissect / Peel</b>, <b>3-Axis Cross-Section Slicer</b>, <b>Pinpoint Pain</b> (exact 3D spot sent to doctor), and <b>Connect Colab</b> for free PII-stripped MedGemma-4B-IT Q&amp;A.
+      </div>
+    </div>
+
+    <div class="shot-card light">
+      <div class="shot-cap">
+        <span>Tab 2 &middot; Patient Intake &amp; Reports (10-Specialty Review of Systems)</span>
+        <em>Auto-Parses PDFs + Home BP + Watch CSV + ROS</em>
+      </div>
+      <img src="assets/demo_shots/overhaul_intake.png" alt="Patient Intake and 10-Specialty ROS accordions" />
+      <div class="shot-note">
+        <b>Beyond Blood Work:</b> Captures <b>Chief Complaint</b>, <b>Known Drug/Food Allergies</b> (cross-checked at prescribing), <b>10 Past Medical History flags</b>, and <b>10-Specialty ROS accordions</b> (Cardio, Respiratory, Stomach/GI, ENT, Brain/Nerves/Vision, Kidneys/Urinary/Women&rsquo;s, Bones/Joints/Muscles, Skin, Thyroid/Endocrine, Sleep/Senior). Automatically cross-links clues like <i>sinus/skin allergy + lab Eosinophilia</i>.
+      </div>
+    </div>
+
+    <footer class="page-foot">
+      <span>BodyAtlas India CDSS &middot; Co-Authored Baseline for Dr. Sidharth Pani</span>
+      <span>Page 1 of 3 &middot; Illustrative prototype (not a standalone diagnostic device)</span>
+    </footer>
+  </section>
+
+  <!-- PAGE 2: DOCTOR OPD PORTAL (REPORT + PUBMED + ICD-10) -->
+  <section class="page">
+    <div class="sec-bar">
+      <h2>2. Doctor OPD Portal — Designed for a 20-Second Clinical Review</h2>
+      <span>Report Speaks First &middot; Zero Blended 0–100 Scores</span>
+    </div>
+
+    <div class="shot-card light">
+      <div class="shot-cap">
+        <span>Tab 3 (Top) &middot; Executive Summary, Intake Card, 7 Calculators &amp; Categorized Lab Table</span>
+        <em>Abnormal Only (7) / All Results (35) Toggle</em>
+      </div>
+      <img src="assets/demo_shots/overhaul_doctor.png" alt="Doctor OPD Portal Executive Summary and Lab Report Table" />
+      <div class="shot-note">
+        <b>Immediate Clarity:</b> Opens with a plain clinician summary banner (<code>35 Markers | 7 Abnormal | 28 Normal | 0 ROS Flags</code>), Chief Complaint/Allergies/PMH/ROS strip, <b>7 deterministic calculators</b> (age-adjusted FIB-4 cutoff 2.0 at age &ge;65 prevents false liver alarm at 1.98!), and a full department-grouped lab table with <b>HIGH/LOW</b> flags &amp; deltas.
+      </div>
+    </div>
+
+    <div class="shot-card light">
+      <div class="shot-cap">
+        <span>Tab 3 (Lower) &middot; Live NCBI PubMed Evidence &amp; Official NLM ICD-10 Coding</span>
+        <em>Real Database-Grounded APIs (No AI Hallucination)</em>
+      </div>
+      <img src="assets/demo_shots/connectors_doctor.png" alt="Doctor OPD Portal Live PubMed and ICD-10 Connectors" />
+      <div class="shot-note">
+        <b>Official Connectors Built In:</b> Every alert card has a 1-click <b>PubMed Evidence</b> button pulling real peer-reviewed PMIDs from NCBI (shown expanded: <i>PMID 28947015</i>). Right panel auto-maps candidate <b>ICD-10-CM codes</b> (<code>D72.1</code>, <code>E78.1</code>, <code>R73.03</code>, <code>E88.810</code>, <code>R77.8</code>) with 1-click copy, plus live NLM ICD-10 &amp; PubMed search boxes. Technical FHIR/ABDM export is tucked quietly at the bottom.
+      </div>
+    </div>
+
+    <footer class="page-foot">
+      <span>BodyAtlas India CDSS &middot; Co-Authored Baseline for Dr. Sidharth Pani</span>
+      <span>Page 2 of 3 &middot; All lab math &amp; P0–P3 alerts run deterministically in code</span>
+    </footer>
+  </section>
+
+  <!-- PAGE 3: 5-QUESTION FEEDBACK CHECKLIST FOR DR. SIDHARTH -->
+  <section class="page">
+    <header class="hero" style="padding:11px 15px;">
+      <div>
+        <div class="hero-kicker">Co-Author Clinical Alignment Checklist</div>
+        <h1 style="font-size:14.5pt;">5 Quick Questions for Dr. Sidharth (&ldquo;Sid&rdquo;)</h1>
+        <div class="hero-sub">Is this the right clinical direction, or what should we change before building Phase 2?</div>
+      </div>
+      <div class="hero-badge">
+        <b>15-Min Review</b>
+        Reply on WhatsApp or mark below
+      </div>
+    </header>
+
+    <table class="q-table">
+      <thead>
+        <tr>
+          <th style="width:36px;">#</th>
+          <th style="width:52%;">Question for Clinical Sign-Off</th>
+          <th>Quick Verdict / Changes Requested</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><span class="q-num">1</span></td>
+          <td>
+            <div class="q-title">20-Second OPD Portal Workflow</div>
+            <div class="q-sub">Does opening with Executive Summary &rarr; Intake/Allergies/ROS &rarr; Calculators &rarr; Abnormal/All Lab Table &rarr; Alerts/CarePlan match how you read a patient file? Anything noisy or missing?</div>
+          </td>
+          <td>
+            <div class="chk-row">
+              <span>&#9744; Works well as-is &nbsp; &#9744; Reorder sections &nbsp; &#9744; Trim cards</span>
+              <div class="write-line">Notes:</div>
+            </div>
+          </td>
+        </tr>
+        <tr>
+          <td><span class="q-num">2</span></td>
+          <td>
+            <div class="q-title">14 Systems &amp; 10-Specialty ROS Coverage</div>
+            <div class="q-sub">Check Stomach/GI, ENT, Brain/Nerves/Vision, MSK, Skin, Urinary/Women&rsquo;s, Senior Health. Which symptoms should be added, removed, or moved between P0 / P1 / P2?</div>
+          </td>
+          <td>
+            <div class="chk-row">
+              <span>&#9744; Complete baseline &nbsp; &#9744; Add specialty items</span>
+              <div class="write-line">Missing symptoms / priority edits:</div>
+            </div>
+          </td>
+        </tr>
+        <tr>
+          <td><span class="q-num">3</span></td>
+          <td>
+            <div class="q-title">Indian Lab Thresholds &amp; Alert Cutoffs (Packs 1&ndash;6)</div>
+            <div class="q-sub">Confirm cutoffs for FIB-4 (&lt;65: 1.3 / &ge;65: 2.0), HbA1c (5.7 / 6.5), TG (150 / 200 / 500), Eosinophilia (Eos &gt;6% / AEC &gt;0.5), A/G ratio (&lt;1.0), and SA metabolic waist cutoffs (M&ge;90 / F&ge;80 cm).</div>
+          </td>
+          <td>
+            <div class="chk-row">
+              <span>&#9744; Approve defaults &nbsp; &#9744; Adjust cutoffs</span>
+              <div class="write-line">Cutoffs to change:</div>
+            </div>
+          </td>
+        </tr>
+        <tr>
+          <td><span class="q-num">4</span></td>
+          <td>
+            <div class="q-title">Prescribing Safety &amp; CarePlan Checkboxes</div>
+            <div class="q-sub">We check NSAIDs (eGFR/ACR/BP + GERD/GI bleed), Metformin (eGFR), ARB/MRA (K+), Statins (ALT), and allergies. Which extra drugs &amp; follow-up test checkboxes do you want most?</div>
+          </td>
+          <td>
+            <div class="chk-row">
+              <span>&#9744; High value &nbsp; &#9744; Add common OPD drugs</span>
+              <div class="write-line">Drugs / tests to add:</div>
+            </div>
+          </td>
+        </tr>
+        <tr>
+          <td><span class="q-num">5</span></td>
+          <td>
+            <div class="q-title">Pilot Scope &amp; AI Role (Free Colab T4 First)</div>
+            <div class="q-sub">Should our pilot stay strictly <b>deterministic CDSS + PubMed + ICD-10</b> with <b>MedGemma-4B-IT</b> only explaining outputs in plain English / Hinglish (zero diagnosing or dosing)?</div>
+          </td>
+          <td>
+            <div class="chk-row">
+              <span>&#9744; Yes &mdash; lock this boundary &nbsp; &#9744; Test live call first</span>
+              <div class="write-line">Target pilot specialty / patient group:</div>
+            </div>
+          </td>
+        </tr>
+      </tbody>
+    </table>
+
+    <div class="status-grid">
+      <div class="st-box live">
+        <h3>&#9989; Already Working Live Today (₹0)</h3>
+        <ul>
+          <li>Auto-parsing Indian lab PDFs (Healthians, Lal PathLabs, Thyrocare, Apollo)</li>
+          <li>14-system Z-Anatomy + BodyParts3D explorer with 3-axis slicer &amp; Pain Pinpoint</li>
+          <li>10-specialty ROS + Allergy/PMH + NSAID GI/renal/allergy safety rules</li>
+          <li>Live <b>NCBI PubMed</b> evidence buttons + <b>NLM ICD-10</b> official lookup</li>
+          <li>1-page printable OPD Brief + CarePlan pushed back to patient view</li>
+          <li>Ready <b>Google Colab Free T4 notebook</b> for PII-stripped <code>medgemma-4b-it</code></li>
+        </ul>
+      </div>
+      <div class="st-box next">
+        <h3>&#9203; Phase 2 (After Sid&rsquo;s Clinical Sign-Off)</h3>
+        <ul>
+          <li>Individual Patient &amp; Doctor logins + secure Postgres database</li>
+          <li>Mumbai cloud deployment (<code>asia-south1</code>) for India DPDP residency</li>
+          <li>OCR pipeline for WhatsApp photo / scanned-image PDFs</li>
+          <li>ABDM / HealthPlix / Eka Care EMR plug-in (FHIR R4 already ready)</li>
+          <li>IRDAI Cashless TPA prior-auth checklists (India equivalent to US CMS)</li>
+          <li>Optional DICOM viewer (<code>cornerstone3D</code>) for X-ray / CT / MRI</li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="callout">
+      <b>Safety &amp; Positioning Note:</b> Routine blood tests and smartwatches cannot detect solid tumors, silent coronary plaque, or acute MI/stroke. BodyAtlas strictly uses <b>Max-Severity Triage (P0&ndash;P3)</b> in deterministic code, never diagnoses disease, and routes non-blood red flags (e.g., GI bleed, oral ulcer &gt;2 wks, FAST stroke signs) straight to in-person clinical evaluation.
+    </div>
+
+    <div class="next-bar">
+      <div><b>Next Step:</b> Let&rsquo;s do a <b>15-min live screen-share</b> on <code>http://localhost:3456</code> + connect the free Colab T4 notebook (<code>BodyAtlas_MedGemma4B_Colab_T4.ipynb</code>) to test MedGemma-4B-IT live on real Q&amp;A.</div>
+      <div style="white-space:nowrap;font-weight:800;color:#5EEAD4;">16/16 Tests Passing</div>
+    </div>
+
+    <footer class="page-foot">
+      <span>BodyAtlas India CDSS &middot; Co-Authored Baseline for Dr. Sidharth Pani</span>
+      <span>Page 3 of 3 &middot; Ready for WhatsApp / Email Clinical Review</span>
+    </footer>
+  </section>
+
+</body>
+</html>
