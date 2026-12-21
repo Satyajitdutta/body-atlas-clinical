@@ -192,11 +192,12 @@ const server = http.createServer(async (req, res) => {
         });
       }
       const parsed = parseLabText(rawText, body.reportDate);
+      const totalChars = rawText.replace(/\s+/g, '').length;
       return sendJson(res, 200, {
         ...parsed,
-        pagesMeta,
-        totalChars: rawText.replace(/\s+/g, '').length,
-        isLikelyScanned: false,
+        pagesMeta: body.pagesMeta || pagesMeta,
+        totalChars,
+        isLikelyScanned: typeof body.isLikelyScanned === 'boolean' ? body.isLikelyScanned : false,
         rawPreview: rawText.slice(0, 2200),
       });
     }
@@ -491,6 +492,15 @@ const server = http.createServer(async (req, res) => {
       const rel = pathname.replace('/vendor/gsap/', '');
       const safe = path.normalize(path.join(NODE_MODULES, 'gsap', rel));
       if (!safe.startsWith(path.join(NODE_MODULES, 'gsap'))) {
+        res.writeHead(403);
+        return res.end('Forbidden');
+      }
+      return serveStaticFile(res, safe);
+    }
+    if (pathname.startsWith('/vendor/pdfjs/')) {
+      const rel = pathname.replace('/vendor/pdfjs/', '');
+      const safe = path.normalize(path.join(NODE_MODULES, 'pdfjs-dist', rel));
+      if (!safe.startsWith(path.join(NODE_MODULES, 'pdfjs-dist'))) {
         res.writeHead(403);
         return res.end('Forbidden');
       }

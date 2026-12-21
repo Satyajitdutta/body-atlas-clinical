@@ -315,8 +315,44 @@ function bindNavAndControls() {
   // Upload & Verify handlers — AUTO-PARSE immediately on file drop or select
   const dropzone = $('#pdfDropzone');
   const pdfInput = $('#pdfFileInput');
+  const extractPdfTextInBrowser = async (file) => {
+    const pdfjs = await import('/vendor/pdfjs/build/pdf.mjs');
+    pdfjs.GlobalWorkerOptions.workerSrc = '/vendor/pdfjs/build/pdf.worker.mjs';
+    const buf = await file.arrayBuffer();
+    const loadingTask = pdfjs.getDocument({ data: new Uint8Array(buf), isEvalSupported: false });
+    const doc = await loadingTask.promise;
+    const pages = [];
+    try {
+      for (let i = 1; i <= doc.numPages; i++) {
+        $('#parseStatusMsg').textContent = `Reading PDF locally (page ${i}/${doc.numPages})...`;
+        const page = await doc.getPage(i);
+        const content = await page.getTextContent();
+        const rows = new Map();
+        for (const item of content.items) {
+          if (!item.str || !item.str.trim()) continue;
+          const y = Math.round(item.transform[5] / 5) * 5;
+          if (!rows.has(y)) rows.set(y, []);
+          rows.get(y).push({ x: item.transform[4], text: item.str.trim() });
+        }
+        const lines = [...rows.entries()]
+          .sort((a, b) => b[0] - a[0])
+          .map(([, items]) => items.sort((a, b) => a.x - b.x).map((t) => t.text).join('  '));
+        pages.push({ pageNumber: i, lines });
+      }
+    } finally {
+      try { await doc.destroy(); } catch {}
+    }
+    const fullText = pages.map((p) => p.lines.join('\n')).join('\n');
+    const totalChars = fullText.replace(/\s+/g, '').length;
+    return {
+      rawText: fullText,
+      pagesMeta: pages.map((p) => ({ pageNumber: p.pageNumber, lineCount: p.lines.length })),
+      isLikelyScanned: totalChars < 80,
+    };
+  };
+
   const triggerLabParse = async (fileOverride = null) => {
-    $('#parseStatusMsg').textContent = 'Reading PDF & normalizing LOINC/UCUM...';
+    $('#parseStatusMsg').textContent = 'Reading PDF locally & normalizing LOINC/UCUM...';
     const diag = $('#parseDiagBox');
     diag.classList.add('hidden');
     try {
@@ -327,7 +363,17 @@ function bindNavAndControls() {
       };
       if (pdfFile) {
         $('#labNameInput').value = pdfFile.name.replace(/\.pdf$/i, '') || 'Uploaded Lab Report';
-        payload.pdfBase64 = await readFileAsBase64(pdfFile);
+        try {
+          const extracted = await extractPdfTextInBrowser(pdfFile);
+          payload.rawText = extracted.rawText;
+          payload.pagesMeta = extracted.pagesMeta;
+          payload.isLikelyScanned = extracted.isLikelyScanned;
+        } catch (browserErr) {
+          if (pdfFile.size > 15 * 1024 * 1024) {
+            throw new Error(`Could not extract text from ${Math.round(pdfFile.size / 1048576)}MB PDF in browser: ${browserErr.message}`);
+          }
+          payload.pdfBase64 = await readFileAsBase64(pdfFile);
+        }
       }
       const parsed = await api('/api/labs/parse', { method: 'POST', body: JSON.stringify(payload) });
       if (parsed.patientHeader?.labName) $('#labNameInput').value = parsed.patientHeader.labName;
