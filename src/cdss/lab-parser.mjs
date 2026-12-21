@@ -31,26 +31,32 @@ export async function extractTextFromPdfBuffer(buffer) {
   const pdfjs = await import('pdfjs-dist/legacy/build/pdf.mjs');
   const loadingTask = pdfjs.getDocument({
     data: new Uint8Array(buffer),
-    useSystemFonts: true,
+    useSystemFonts: false,
     disableFontFace: true,
     isEvalSupported: false,
+    disableWorker: true,
+    verbosity: 0,
   });
   const doc = await loadingTask.promise;
   const pages = [];
-  for (let i = 1; i <= doc.numPages; i++) {
-    const page = await doc.getPage(i);
-    const content = await page.getTextContent();
-    const rows = new Map();
-    for (const item of content.items) {
-      if (!item.str || !item.str.trim()) continue;
-      const y = Math.round(item.transform[5] / 5) * 5;
-      if (!rows.has(y)) rows.set(y, []);
-      rows.get(y).push({ x: item.transform[4], text: item.str.trim() });
+  try {
+    for (let i = 1; i <= doc.numPages; i++) {
+      const page = await doc.getPage(i);
+      const content = await page.getTextContent();
+      const rows = new Map();
+      for (const item of content.items) {
+        if (!item.str || !item.str.trim()) continue;
+        const y = Math.round(item.transform[5] / 5) * 5;
+        if (!rows.has(y)) rows.set(y, []);
+        rows.get(y).push({ x: item.transform[4], text: item.str.trim() });
+      }
+      const lines = [...rows.entries()]
+        .sort((a, b) => b[0] - a[0])
+        .map(([, items]) => items.sort((a, b) => a.x - b.x).map((t) => t.text).join('  '));
+      pages.push({ pageNumber: i, lines });
     }
-    const lines = [...rows.entries()]
-      .sort((a, b) => b[0] - a[0])
-      .map(([, items]) => items.sort((a, b) => a.x - b.x).map((t) => t.text).join('  '));
-    pages.push({ pageNumber: i, lines });
+  } finally {
+    try { await doc.destroy(); } catch {}
   }
   const fullText = pages.map((p) => p.lines.join('\n')).join('\n');
   const totalChars = fullText.replace(/\s+/g, '').length;
