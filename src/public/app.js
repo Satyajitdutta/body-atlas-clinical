@@ -715,8 +715,14 @@ function renderAll() {
   renderDoctorPortal();
   syncCheckinForm();
   renderPatientHome();
-  if ($('#familyProfileSelect') && appState.familyProfiles?.activeProfileKey) {
-    $('#familyProfileSelect').value = appState.familyProfiles.activeProfileKey;
+  const profSel = $('#familyProfileSelect');
+  if (profSel && appState.familyProfiles?.activeProfileKey) {
+    profSel.value = appState.familyProfiles.activeProfileKey;
+    const activeOpt = profSel.options[profSel.selectedIndex];
+    if (activeOpt && patient?.name) {
+      const sexChar = patient.sex === 'female' ? 'F' : 'M';
+      activeOpt.textContent = `${patient.name} (${patient.age || '--'}${sexChar})`;
+    }
   }
 }
 
