@@ -20,9 +20,28 @@ const NODE_MODULES = path.join(PROJECT_ROOT, 'node_modules');
 
 const PORT = Number(process.env.PORT || 3456);
 const HOST = process.env.HOST || '0.0.0.0';
-const store = new FhirStore(path.join(PROJECT_ROOT, 'data', 'fhir-store.json'));
-if (!process.env.MEDGEMMA_URL && store.getSavedAiConfig()?.endpointUrl) {
-  try { setAiConfig({ endpointUrl: store.getSavedAiConfig().endpointUrl }); } catch {}
+const defaultStore = new FhirStore(path.join(PROJECT_ROOT, 'data', 'fhir-store.json'));
+if (!process.env.MEDGEMMA_URL && defaultStore.getSavedAiConfig()?.endpointUrl) {
+  try { setAiConfig({ endpointUrl: defaultStore.getSavedAiConfig().endpointUrl }); } catch {}
+}
+
+const workspaceStores = new Map([['default', defaultStore]]);
+const shareCodeToWorkspace = new Map();
+const opdTokenToWorkspace = new Map();
+
+export function sanitizeWorkspaceId(raw) {
+  const val = String(raw || '').trim();
+  if (!val || val === 'default') return 'default';
+  return /^[a-zA-Z0-9_-]{3,48}$/.test(val) ? val : 'default';
+}
+
+export function getStoreForWorkspace(rawId) {
+  const wsId = sanitizeWorkspaceId(rawId);
+  if (workspaceStores.has(wsId)) return workspaceStores.get(wsId);
+  const filePath = path.join(PROJECT_ROOT, 'data', 'workspaces', `${wsId}.json`);
+  const wsStore = new FhirStore(filePath);
+  workspaceStores.set(wsId, wsStore);
+  return wsStore;
 }
 
 const MIME = {
@@ -89,8 +108,8 @@ function serveStaticFile(res, filePath) {
   fs.createReadStream(filePath).pipe(res);
 }
 
-async function buildHydratedState() {
-  const ctx = store.getPatientContext();
+async function buildHydratedState(activeStore = defaultStore) {
+  const ctx = activeStore.getPatientContext();
   const cdss = evaluatePatientView(ctx);
   cdss.cards = cdss.cards.map((c) => ({
     ...c,
@@ -118,9 +137,9 @@ async function buildHydratedState() {
     aiConfig: getAiConfig(),
     medgemma,
     cdss,
-    familyProfiles: store.getFamilyProfiles(),
-    latestPushback: store.getLatestPushback(),
-    auditLogs: store.getAuditLogs().slice(0, 20),
+    familyProfiles: activeStore.getFamilyProfiles(),
+    latestPushback: activeStore.getLatestPushback(),
+    auditLogs: activeStore.getAuditLogs().slice(0, 20),
     plainLanguageZones: PLAIN_LANGUAGE_ZONES,
     indianLanguages: INDIAN_LANGUAGES,
     zoneTitlesByLang: ZONE_TITLES_BY_LANG,
@@ -132,6 +151,8 @@ const server = http.createServer(async (req, res) => {
   try {
     const urlObj = new URL(req.url || '/', `http://localhost:${PORT}`);
     const pathname = urlObj.pathname;
+    const wsId = sanitizeWorkspaceId(req.headers['x-bodyatlas-workspace'] || urlObj.searchParams.get('ws') || 'default');
+    const store = getStoreForWorkspace(wsId);
 
     // ── HL7 CDS Hooks v2.0 Standard Endpoints ──
     if (req.method === 'GET' && pathname === '/cds-services') {
@@ -167,7 +188,7 @@ const server = http.createServer(async (req, res) => {
 
     // ── Application REST API ──
     if (req.method === 'GET' && pathname === '/api/state') {
-      return sendJson(res, 200, await buildHydratedState());
+      return sendJson(res, 200, await buildHydratedState(store));
     }
     if (req.method === 'GET' && pathname === '/api/fhir/bundle') {
       return sendJson(res, 200, store.getBundle());
@@ -206,45 +227,45 @@ const server = http.createServer(async (req, res) => {
       const report = body.replaceDemo
         ? store.replaceWithUserReport(body)
         : store.addVerifiedLabObservations(body);
-      return sendJson(res, 200, { report, replacedDemo: Boolean(body.replaceDemo), state: await buildHydratedState() });
+      return sendJson(res, 200, { report, replacedDemo: Boolean(body.replaceDemo), state: await buildHydratedState(store) });
     }
     if (req.method === 'POST' && pathname === '/api/bp') {
       const body = await readJsonBody(req);
       const entry = store.addBpReading(body);
-      return sendJson(res, 200, { entry, state: await buildHydratedState() });
+      return sendJson(res, 200, { entry, state: await buildHydratedState(store) });
     }
     if (req.method === 'POST' && pathname === '/api/watch/import') {
       const body = await readJsonBody(req);
       const parsed = parseSamsungHealthCsv(body.csvText || '');
       const saved = store.addWearableMetrics(parsed.rows);
-      return sendJson(res, 200, { ...saved, detectedColumns: parsed.detectedColumns, state: await buildHydratedState() });
+      return sendJson(res, 200, { ...saved, detectedColumns: parsed.detectedColumns, state: await buildHydratedState(store) });
     }
     if (req.method === 'POST' && pathname === '/api/checkin') {
       const body = await readJsonBody(req);
       const patient = store.updateSymptomsAndProfile(body);
-      return sendJson(res, 200, { patient, state: await buildHydratedState() });
+      return sendJson(res, 200, { patient, state: await buildHydratedState(store) });
     }
     if (req.method === 'POST' && pathname === '/api/doctor/careplan') {
       const body = await readJsonBody(req);
       const carePlan = store.saveDoctorCarePlan(body);
-      return sendJson(res, 200, { carePlan, state: await buildHydratedState() });
+      return sendJson(res, 200, { carePlan, state: await buildHydratedState(store) });
     }
     if (req.method === 'POST' && pathname === '/api/pain-pins') {
       const body = await readJsonBody(req);
       const pin = store.addPainPin(body);
-      return sendJson(res, 200, { pin, state: await buildHydratedState() });
+      return sendJson(res, 200, { pin, state: await buildHydratedState(store) });
     }
     if (req.method === 'DELETE' && pathname.startsWith('/api/pain-pins/')) {
       const id = pathname.slice('/api/pain-pins/'.length);
       const removed = store.deletePainPin(id);
-      return sendJson(res, 200, { removed, state: await buildHydratedState() });
+      return sendJson(res, 200, { removed, state: await buildHydratedState(store) });
     }
     if (req.method === 'POST' && pathname === '/api/ai/config') {
       const body = await readJsonBody(req);
       const aiConfig = setAiConfig(body);
       store.saveAiConfig({ endpointUrl: aiConfig.isRemote ? aiConfig.endpointUrl : '' });
       const medgemma = await probeMedGemma();
-      return sendJson(res, 200, { aiConfig, medgemma, state: await buildHydratedState() });
+      return sendJson(res, 200, { aiConfig, medgemma, state: await buildHydratedState(store) });
     }
     if (req.method === 'POST' && pathname === '/api/ai/explain') {
       const body = await readJsonBody(req);
@@ -255,7 +276,7 @@ const server = http.createServer(async (req, res) => {
     }
     if (req.method === 'POST' && pathname === '/api/reset') {
       store.resetToSample();
-      return sendJson(res, 200, await buildHydratedState());
+      return sendJson(res, 200, await buildHydratedState(store));
     }
 
     // ── Clinic Pilot v1 APIs: Zero-Login QR + PIN, Rx Pushback, Health Connect, WhatsApp/Device Ingestion, Profiles ──
@@ -267,7 +288,7 @@ const server = http.createServer(async (req, res) => {
     if (req.method === 'POST' && pathname === '/api/v1/profiles/switch') {
       const body = await readJsonBody(req);
       store.switchFamilyProfile(body.profileKey || 'mom');
-      return sendJson(res, 200, await buildHydratedState());
+      return sendJson(res, 200, await buildHydratedState(store));
     }
     if (req.method === 'GET' && pathname === '/api/v1/audit-logs') {
       return sendJson(res, 200, { logs: store.getAuditLogs() });
@@ -279,6 +300,7 @@ const server = http.createServer(async (req, res) => {
         ttlMinutes: body.ttlMinutes || 120,
         ipAddress: clientIp,
       });
+      shareCodeToWorkspace.set(session.shortCode, wsId);
       return sendJson(res, 200, { ...session, auditLogs: store.getAuditLogs().slice(0, 10) });
     }
     if (req.method === 'POST' && pathname === '/api/v1/share/revoke') {
@@ -288,20 +310,25 @@ const server = http.createServer(async (req, res) => {
     }
     if (req.method === 'POST' && pathname === '/api/v1/opd/unlock') {
       const body = await readJsonBody(req);
-      const unlocked = store.unlockShareSession({
+      const targetWs = shareCodeToWorkspace.get(String(body.shortCode || '').trim().toUpperCase()) || wsId;
+      const targetStore = getStoreForWorkspace(targetWs);
+      const unlocked = targetStore.unlockShareSession({
         shortCode: body.shortCode,
         pin: body.pin,
         ipAddress: clientIp,
       });
+      opdTokenToWorkspace.set(unlocked.opdToken, targetWs);
       return sendJson(res, 200, unlocked);
     }
     if (req.method === 'GET' && pathname === '/api/v1/opd/brief') {
       const auth = req.headers.authorization || '';
       const token = auth.startsWith('Bearer ') ? auth.slice(7).trim() : (urlObj.searchParams.get('token') || '');
-      const session = store.validateOpdToken(token);
+      const targetWs = opdTokenToWorkspace.get(token) || wsId;
+      const targetStore = getStoreForWorkspace(targetWs);
+      const session = targetStore.validateOpdToken(token);
       if (!session) return sendJson(res, 401, { error: 'Invalid, expired, or revoked OPD session token.' });
 
-      const hydrated = await buildHydratedState();
+      const hydrated = await buildHydratedState(targetStore);
       return sendJson(res, 200, {
         session: {
           sessionId: session.sessionId,
@@ -363,13 +390,13 @@ const server = http.createServer(async (req, res) => {
         requiresClinicianAck: false,
         pushback,
         safetyWarnings,
-        state: await buildHydratedState(),
+        state: await buildHydratedState(store),
       });
     }
     if (req.method === 'POST' && pathname === '/api/v1/vitals/batch') {
       const body = await readJsonBody(req);
       const result = store.ingestVitalsBatch(body.readings || []);
-      return sendJson(res, 200, { ...result, state: await buildHydratedState() });
+      return sendJson(res, 200, { ...result, state: await buildHydratedState(store) });
     }
     if (req.method === 'POST' && pathname === '/api/v1/intake/voice-symptoms') {
       const body = await readJsonBody(req);
@@ -385,7 +412,7 @@ const server = http.createServer(async (req, res) => {
           ...(parsed.matchedCount > 0 ? { ros: parsed.rosUpdates } : {}),
         });
       }
-      const nextState = body.applyToProfile ? await buildHydratedState() : undefined;
+      const nextState = body.applyToProfile ? await buildHydratedState(store) : undefined;
       const evalResult = nextState?.cdss || evaluatePatientView(store.getPatientContext());
       const freeform = analyzeFreeformSymptom({
         transcript,
@@ -448,7 +475,7 @@ const server = http.createServer(async (req, res) => {
           piiRedacted: true,
           redactedPreview: redactedText.slice(0, 400),
           device,
-          state: await buildHydratedState(),
+          state: await buildHydratedState(store),
         });
       }
 
@@ -474,7 +501,7 @@ const server = http.createServer(async (req, res) => {
         parsed: { ...parsed, results: unique, duplicatesSkipped },
         committed,
         whatsappReply,
-        state: committed ? await buildHydratedState() : undefined,
+        state: committed ? await buildHydratedState(store) : undefined,
       });
     }
     if (req.method === 'POST' && pathname === '/api/v1/ingest/ocr-image') {

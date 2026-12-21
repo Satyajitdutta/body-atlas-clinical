@@ -40,10 +40,26 @@ let pendingPin = null;
 const $ = (sel) => document.querySelector(sel);
 const $$ = (sel) => [...document.querySelectorAll(sel)];
 
+function getWorkspaceId() {
+  const key = 'ba_workspace_id';
+  let id = localStorage.getItem(key);
+  if (!id || !/^[a-zA-Z0-9_-]{3,48}$/.test(id)) {
+    const rand = (window.crypto?.randomUUID ? window.crypto.randomUUID().slice(0, 12) : Math.random().toString(36).slice(2, 12));
+    id = `ws-${rand}`;
+    localStorage.setItem(key, id);
+  }
+  return id;
+}
+const WORKSPACE_ID = getWorkspaceId();
+
 async function api(url, opts = {}) {
   const res = await fetch(url, {
-    headers: { 'Content-Type': 'application/json' },
     ...opts,
+    headers: {
+      'Content-Type': 'application/json',
+      'X-BodyAtlas-Workspace': WORKSPACE_ID,
+      ...(opts.headers || {}),
+    },
   });
   const data = await res.json();
   if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
