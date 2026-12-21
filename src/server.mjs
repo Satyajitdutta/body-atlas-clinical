@@ -429,7 +429,7 @@ const server = http.createServer(async (req, res) => {
           ctx: store.getPatientContext(),
           evalResult,
         });
-        if (aiOut?.mode === 'medgemma-live' && aiOut.answer) {
+        if ((aiOut?.mode === 'live-cloud-medgemma' || aiOut?.mode === 'medgemma-live') && aiOut.answer) {
           ttsReply = aiOut.answer;
         }
       }

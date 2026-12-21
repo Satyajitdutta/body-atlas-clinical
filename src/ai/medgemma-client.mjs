@@ -129,7 +129,7 @@ export async function probeMedGemma() {
   if (cfg.isRemote || isCustomPort) {
     try {
       const controller = new AbortController();
-      const timer = setTimeout(() => controller.abort(), 2500);
+      const timer = setTimeout(() => controller.abort(), 8000);
       const res = await fetch(`${cfg.endpointUrl}/health`, {
         signal: controller.signal,
         headers: authHeaders({ Accept: 'application/json' }),
