@@ -344,10 +344,31 @@ function bindNavAndControls() {
     }
     const fullText = pages.map((p) => p.lines.join('\n')).join('\n');
     const totalChars = fullText.replace(/\s+/g, '').length;
+    let scannedImages = [];
+    if (totalChars < 80 && doc.numPages > 0) {
+      // Render up to first 3 scanned pages to compressed JPEG for OCRia-nano-1
+      const doc2 = await pdfjs.getDocument({ data: new Uint8Array(buf), isEvalSupported: false }).promise;
+      try {
+        const maxPages = Math.min(3, doc2.numPages);
+        for (let i = 1; i <= maxPages; i++) {
+          $('#parseStatusMsg').textContent = `Converting scanned page ${i}/${maxPages} to image for OCRia-nano-1...`;
+          const p = await doc2.getPage(i);
+          const vp = p.getViewport({ scale: 1.5 });
+          const canvas = document.createElement('canvas');
+          canvas.width = vp.width;
+          canvas.height = vp.height;
+          await p.render({ canvasContext: canvas.getContext('2d'), viewport: vp }).promise;
+          scannedImages.push(canvas.toDataURL('image/jpeg', 0.82));
+        }
+      } finally {
+        try { await doc2.destroy(); } catch {}
+      }
+    }
     return {
       rawText: fullText,
       pagesMeta: pages.map((p) => ({ pageNumber: p.pageNumber, lineCount: p.lines.length })),
       isLikelyScanned: totalChars < 80,
+      scannedImages,
     };
   };
 
@@ -361,6 +382,7 @@ function bindNavAndControls() {
         reportDate: $('#labDateInput').value,
         rawText: $('#labPasteInput').value,
       };
+      let scannedImages = [];
       if (pdfFile) {
         $('#labNameInput').value = pdfFile.name.replace(/\.pdf$/i, '') || 'Uploaded Lab Report';
         try {
@@ -368,6 +390,7 @@ function bindNavAndControls() {
           payload.rawText = extracted.rawText;
           payload.pagesMeta = extracted.pagesMeta;
           payload.isLikelyScanned = extracted.isLikelyScanned;
+          scannedImages = extracted.scannedImages || [];
         } catch (browserErr) {
           if (pdfFile.size > 15 * 1024 * 1024) {
             throw new Error(`Could not extract text from ${Math.round(pdfFile.size / 1048576)}MB PDF in browser: ${browserErr.message}`);
@@ -375,7 +398,17 @@ function bindNavAndControls() {
           payload.pdfBase64 = await readFileAsBase64(pdfFile);
         }
       }
-      const parsed = await api('/api/labs/parse', { method: 'POST', body: JSON.stringify(payload) });
+      let parsed = await api('/api/labs/parse', { method: 'POST', body: JSON.stringify(payload) });
+      if (parsed.isLikelyScanned && scannedImages.length > 0) {
+        $('#parseStatusMsg').textContent = 'Running OCRia-nano-1 on scanned report images...';
+        const ocrRes = await api('/api/v1/ingest/ocr-image', {
+          method: 'POST',
+          body: JSON.stringify({ images: scannedImages, reportDate: payload.reportDate }),
+        });
+        if (ocrRes.ocrConfigured && ocrRes.count > 0) {
+          parsed = { ...ocrRes, pagesMeta: payload.pagesMeta, isLikelyScanned: false };
+        }
+      }
       if (parsed.patientHeader?.labName) $('#labNameInput').value = parsed.patientHeader.labName;
       if (parsed.patientHeader?.reportDate) $('#labDateInput').value = parsed.patientHeader.reportDate;
       parsedCandidates = parsed.results || [];

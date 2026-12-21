@@ -477,6 +477,40 @@ const server = http.createServer(async (req, res) => {
         state: committed ? await buildHydratedState() : undefined,
       });
     }
+    if (req.method === 'POST' && pathname === '/api/v1/ingest/ocr-image') {
+      const body = await readJsonBody(req);
+      const ocrUrl = (process.env.OCR_SERVICE_URL || '').trim().replace(/\/+$/, '');
+      if (!ocrUrl) {
+        return sendJson(res, 200, {
+          ocrConfigured: false,
+          message: 'Scanned/image PDF detected. Deploy ocr-service (OCRia-nano-1) and set OCR_SERVICE_URL in Railway to auto-OCR scanned pages.',
+          results: [],
+          count: 0,
+        });
+      }
+      const pages = Array.isArray(body.images) ? body.images : (body.imageBase64 ? [body.imageBase64] : []);
+      if (!pages.length) return sendJson(res, 400, { error: 'No page images provided.' });
+      const texts = [];
+      for (let idx = 0; idx < pages.length; idx++) {
+        const resp = await fetch(`${ocrUrl}/ocr`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ imageBase64: pages[idx], filename: `page-${idx + 1}.jpg` }),
+        });
+        if (!resp.ok) throw new Error(`OCRia-nano-1 returned HTTP ${resp.status}`);
+        const data = await resp.json();
+        if (data.text) texts.push(data.text);
+      }
+      const redactedText = redactPii(texts.join('\n'));
+      const parsed = parseLabText(redactedText, body.reportDate);
+      return sendJson(res, 200, {
+        ocrConfigured: true,
+        engine: 'ocria-nano-1',
+        piiRedacted: true,
+        rawPreview: redactedText.slice(0, 2200),
+        ...parsed,
+      });
+    }
 
     // ── Offline Local Vendor Modules (Zero CDN) ──
     if (pathname.startsWith('/vendor/three/')) {
