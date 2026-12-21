@@ -1741,55 +1741,87 @@ code {
 
 
 /* ═══════════════════════════════════════════════════════════════════════════
-   MOBILE RESPONSIVE POLISH (Phones <= 768px)
+   NATIVE MOBILE APP EXPERIENCE (Phones <= 768px)
    ═══════════════════════════════════════════════════════════════════════════ */
 @media (max-width: 768px) {
-  html, body { overflow-x: hidden; }
+  html, body {
+    overflow-x: hidden;
+    -webkit-tap-highlight-color: transparent;
+  }
 
+  /* Compact Native Top App Bar */
   .topbar {
     height: auto;
     flex-wrap: wrap;
-    padding: 10px 12px;
-    gap: 8px;
+    padding: 8px 12px;
+    gap: 6px;
+    position: sticky;
+    top: 0;
+    z-index: 40;
   }
   .brand-sub { display: none; }
-  .brand-title { font-size: 14px; }
+  .brand-title { font-size: 13.5px; }
+  .brand-mark { width: 28px; height: 28px; font-size: 12px; }
   .topbar-right {
     width: 100%;
     display: flex;
-    flex-wrap: wrap;
+    flex-wrap: nowrap;
     align-items: center;
     gap: 6px;
   }
-  .profile-switcher { flex: 1; min-width: 150px; font-size: 12.5px; }
+  .profile-switcher { flex: 1; min-width: 0; font-size: 13px; min-height: 36px; }
+  #printBriefBtn, #openGuideBtn { display: none; }
+
+  /* Native Fixed Bottom Navigation Bar */
   .mode-tabs {
-    width: 100%;
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 60;
+    background: #071120;
+    border-top: 1px solid rgba(45, 212, 191, 0.35);
+    padding: 6px 8px calc(6px + env(safe-area-inset-bottom));
     display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 6px;
-    order: 3;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 4px;
+    box-shadow: 0 -6px 20px rgba(2, 6, 23, 0.25);
   }
   .tab-btn {
-    padding: 8px 6px;
-    font-size: 12.5px;
+    padding: 8px 4px;
+    font-size: 11px;
+    font-weight: 700;
     text-align: center;
     white-space: normal;
-    line-height: 1.2;
+    line-height: 1.15;
+    border-radius: 10px;
+    min-height: 44px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
   }
 
-  .home-shell { padding: 12px 12px 28px; gap: 12px; }
-  .home-status-banner { padding: 14px 16px; }
-  .home-status-banner h1 { font-size: 18px; }
-  .hsb-desc { font-size: 14px; }
-  .hsb-actions { width: 100%; }
-  .hsb-actions select, .hsb-actions .btn { flex: 1 1 auto; font-size: 13.5px; padding: 9px 10px; }
+  /* Leave room for fixed bottom nav */
+  main.view { padding-bottom: 84px !important; }
 
-  .big-action-card { padding: 16px; }
+  /* Prevent iOS/Android auto-zoom on input tap */
+  input, select, textarea { font-size: 16px !important; }
+  .btn { min-height: 42px; border-radius: 10px; }
+  .btn-xs { min-height: 34px; }
+
+  .home-shell { padding: 12px 12px 18px; gap: 12px; }
+  .home-status-banner { padding: 14px 16px; border-radius: 14px; }
+  .home-status-banner h1 { font-size: 18px; }
+  .hsb-desc { font-size: 14.5px; }
+  .hsb-actions { width: 100%; }
+  .hsb-actions select, .hsb-actions .btn { flex: 1 1 auto; font-size: 14px; padding: 10px 12px; }
+
+  .big-action-card { padding: 16px; border-radius: 14px; }
   .big-action-card h2 { font-size: 18px; }
   .big-action-card p { font-size: 14.5px; }
   .bac-btns .btn { flex: 1 1 140px; font-size: 14px; padding: 10px 12px; }
   .home-bp-quick { flex-wrap: wrap; }
-  .home-bp-quick input { flex: 1 1 90px; width: auto; }
+  .home-bp-quick input { flex: 1 1 90px; width: auto; min-height: 42px; }
 
   .twin-layout {
     grid-template-columns: 1fr !important;
@@ -1797,18 +1829,23 @@ code {
     overflow: visible !important;
   }
   .twin-sidebar {
-    max-height: 220px;
+    max-height: 200px;
     border-right: none;
     border-bottom: 1px solid var(--border);
   }
-  .twin-stage { min-height: 340px; height: 360px; }
+  .twin-stage { min-height: 320px; height: 340px; }
   .twin-panel { border-left: none; border-top: 1px solid var(--border); }
 
-  .doc-two-col, .upload-grid, .form-grid {
+  .doc-shell { padding: 12px !important; }
+  .doc-two-col, .upload-grid, .form-grid, .calc-grid {
     grid-template-columns: 1fr !important;
+  }
+  .lab-report-wrap {
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
   }
   .span-2 { grid-column: span 1 !important; }
   .opd-unlock-inputs { width: 100%; flex-wrap: wrap; }
-  .opd-unlock-inputs input { flex: 1 1 100px; }
+  .opd-unlock-inputs input { flex: 1 1 100px; min-height: 42px; }
   .order-row { flex-direction: column; align-items: stretch; }
 }
