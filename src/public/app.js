@@ -362,19 +362,19 @@ function bindNavAndControls() {
     const totalChars = fullText.replace(/\s+/g, '').length;
     let scannedImages = [];
     if (totalChars < 80 && doc.numPages > 0) {
-      // Render up to first 3 scanned pages to compressed JPEG for OCRia-nano-1
+      // Render ALL pages (up to 40) to lightweight JPEG so cover pages never block lab tables on later pages
       const doc2 = await pdfjs.getDocument({ data: new Uint8Array(buf), isEvalSupported: false }).promise;
       try {
-        const maxPages = Math.min(3, doc2.numPages);
+        const maxPages = Math.min(40, doc2.numPages);
         for (let i = 1; i <= maxPages; i++) {
-          $('#parseStatusMsg').textContent = `Converting scanned page ${i}/${maxPages} to image for OCRia-nano-1...`;
+          $('#parseStatusMsg').textContent = `Preparing scanned page ${i}/${maxPages} for OCRia-nano-1...`;
           const p = await doc2.getPage(i);
-          const vp = p.getViewport({ scale: 1.5 });
+          const vp = p.getViewport({ scale: 1.25 });
           const canvas = document.createElement('canvas');
           canvas.width = vp.width;
           canvas.height = vp.height;
           await p.render({ canvasContext: canvas.getContext('2d'), viewport: vp }).promise;
-          scannedImages.push(canvas.toDataURL('image/jpeg', 0.82));
+          scannedImages.push(canvas.toDataURL('image/jpeg', 0.75));
         }
       } finally {
         try { await doc2.destroy(); } catch {}
@@ -416,13 +416,34 @@ function bindNavAndControls() {
       }
       let parsed = await api('/api/labs/parse', { method: 'POST', body: JSON.stringify(payload) });
       if (parsed.isLikelyScanned && scannedImages.length > 0) {
-        $('#parseStatusMsg').textContent = 'Running OCRia-nano-1 on scanned report images...';
-        const ocrRes = await api('/api/v1/ingest/ocr-image', {
-          method: 'POST',
-          body: JSON.stringify({ images: scannedImages, reportDate: payload.reportDate }),
-        });
-        if (ocrRes.ocrConfigured && ocrRes.count > 0) {
-          parsed = { ...ocrRes, pagesMeta: payload.pagesMeta, isLikelyScanned: false };
+        const combinedOcrText = [];
+        let ocrConfigured = false;
+        const batchSize = 3;
+        for (let start = 0; start < scannedImages.length; start += batchSize) {
+          const batch = scannedImages.slice(start, start + batchSize);
+          $('#parseStatusMsg').textContent = `Running OCRia-nano-1 on pages ${start + 1}–${start + batch.length} of ${scannedImages.length}...`;
+          const ocrRes = await api('/api/v1/ingest/ocr-image', {
+            method: 'POST',
+            body: JSON.stringify({ images: batch, reportDate: payload.reportDate }),
+          });
+          if (!ocrRes.ocrConfigured) {
+            ocrConfigured = false;
+            break;
+          }
+          ocrConfigured = true;
+          if (ocrRes.fullText) combinedOcrText.push(ocrRes.fullText);
+        }
+        if (ocrConfigured && combinedOcrText.length > 0) {
+          const fullParsed = await api('/api/labs/parse', {
+            method: 'POST',
+            body: JSON.stringify({
+              rawText: combinedOcrText.join('\n'),
+              reportDate: payload.reportDate,
+              pagesMeta: payload.pagesMeta,
+              isLikelyScanned: false,
+            }),
+          });
+          parsed = fullParsed;
         }
       }
       if (parsed.patientHeader?.labName) $('#labNameInput').value = parsed.patientHeader.labName;

@@ -534,6 +534,7 @@ const server = http.createServer(async (req, res) => {
         ocrConfigured: true,
         engine: 'ocria-nano-1',
         piiRedacted: true,
+        fullText: redactedText,
         rawPreview: redactedText.slice(0, 2200),
         ...parsed,
       });
