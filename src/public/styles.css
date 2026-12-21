@@ -1745,8 +1745,15 @@ code {
    ═══════════════════════════════════════════════════════════════════════════ */
 @media (max-width: 768px) {
   html, body {
+    height: auto !important;
+    min-height: 100%;
     overflow-x: hidden;
+    overflow-y: auto !important;
     -webkit-tap-highlight-color: transparent;
+  }
+  #view-patient.active {
+    overflow: visible !important;
+    height: auto !important;
   }
 
   /* Compact Native Top App Bar */
@@ -1829,9 +1836,24 @@ code {
     overflow: visible !important;
   }
   .twin-sidebar {
-    max-height: 160px;
+    max-height: none !important;
+    height: auto !important;
+    padding: 10px 12px;
+    gap: 8px;
     border-right: none;
     border-bottom: 1px solid var(--border);
+  }
+  .system-menu {
+    flex-direction: row !important;
+    overflow-x: auto !important;
+    overflow-y: hidden !important;
+    -webkit-overflow-scrolling: touch;
+    gap: 6px;
+    padding: 4px 0;
+  }
+  .system-menu button, .sys-item {
+    flex: 0 0 auto;
+    white-space: nowrap;
   }
   .twin-stage { min-height: 280px; height: 300px; }
   .twin-stage.minimized { display: none !important; }
