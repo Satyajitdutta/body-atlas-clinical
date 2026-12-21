@@ -1666,6 +1666,16 @@ function initPilotFeatures() {
     speakTextInSelectedLang(`${title}. ${qs}`);
   });
 
+  $('#toggle3dStageBtn')?.addEventListener('click', () => {
+    const stage = $('.twin-stage');
+    if (!stage) return;
+    const isMin = stage.classList.toggle('minimized');
+    $('#toggle3dStageBtn').textContent = isMin ? 'Show 3D Body' : 'Hide 3D Body';
+    if (!isMin && viewer3d?.handleResize) {
+      setTimeout(() => viewer3d.handleResize(), 50);
+    }
+  });
+
   $('#toggleSimpleModeBtn')?.addEventListener('click', () => {
     $('#simpleZonesDrawer')?.classList.toggle('hidden');
   });

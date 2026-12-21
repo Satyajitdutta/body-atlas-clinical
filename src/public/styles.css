@@ -1829,12 +1829,18 @@ code {
     overflow: visible !important;
   }
   .twin-sidebar {
-    max-height: 200px;
+    max-height: 160px;
     border-right: none;
     border-bottom: 1px solid var(--border);
   }
-  .twin-stage { min-height: 320px; height: 340px; }
-  .twin-panel { border-left: none; border-top: 1px solid var(--border); }
+  .twin-stage { min-height: 280px; height: 300px; }
+  .twin-stage.minimized { display: none !important; }
+  .twin-panel {
+    border-left: none;
+    border-top: 1px solid var(--border);
+    overflow-y: visible !important;
+    height: auto !important;
+  }
 
   .doc-shell { padding: 12px !important; }
   .doc-two-col, .upload-grid, .form-grid, .calc-grid {
