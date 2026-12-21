@@ -667,6 +667,16 @@ export function normalizeMarkerName(rawName = '') {
     if (m.aliases.includes(clean)) return m;
   }
 
+  // Never let unmapped ratio lines (e.g. "AST/ALT Ratio", "SGOT/SGPT Ratio", "TC/HDL Ratio")
+  // overwrite base enzymes/lipids/creatinine via substring fallback.
+  const isRatioLine = /\bratio\b|\bast\s*\/\s*alt\b|\bsgot\s*\/\s*sgpt\b|\balt\s*\/\s*ast\b|\burea\s*\/\s*creat|\bbun\s*\/\s*creat|\btc\s*\/\s*hdl\b|\bldl\s*\/\s*hdl\b/.test(clean);
+  if (isRatioLine) {
+    for (const m of [MARKERS.agRatio, MARKERS.urineAcr]) {
+      if (m.aliases.some((a) => clean.includes(a))) return m;
+    }
+    return null;
+  }
+
   // Substring match (longest alias wins to avoid "hb" matching "hba1c")
   let best = null;
   let bestLen = 0;

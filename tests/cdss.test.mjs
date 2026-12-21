@@ -676,3 +676,15 @@ test('Pan-India Google STT/TTS Languages (13 languages), Multilingual Voice ROS,
   assert.equal(free.organ, 'liver');
   assert.ok(free.reply.includes('Elevated Liver Enzyme ALT'));
 });
+
+
+test('Ratio lines (AST/ALT Ratio, SGOT/SGPT Ratio, TC/HDL Ratio) never overwrite base ALT/AST/HDL', () => {
+  assert.equal(normalizeMarkerName('SGOT / SGPT Ratio'), null);
+  assert.equal(normalizeMarkerName('AST/ALT Ratio'), null);
+  assert.equal(normalizeMarkerName('BUN / Creatinine Ratio'), null);
+  assert.equal(normalizeMarkerName('Albumin/Globulin Ratio')?.key, 'agRatio');
+  assert.equal(normalizeMarkerName('Microalbumin/Creatinine Ratio')?.key, 'urineAcr');
+
+  const parsed = parseLabText('SGPT (ALT) 32 U/L 0-45\nSGOT / SGPT Ratio 0.89 0.7-1.4\nPlatelets 240 10^3/uL 150-410');
+  assert.equal(parsed.results.find((r) => r.key === 'alt')?.value, 32);
+});
